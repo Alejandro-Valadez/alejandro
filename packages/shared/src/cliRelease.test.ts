@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cliArchiveTarCommand, newestCliReleaseVersion, parseChecksums } from "./cliRelease.ts";
+import {
+  cliArchiveTarCommand,
+  desktopUpdateChannelOf,
+  newestCliReleaseVersion,
+  parseChecksums,
+  upstreamCliReleaseVersion,
+} from "./cliRelease.ts";
+import { compareSemverVersions } from "./semver.ts";
 
 describe("cliRelease", () => {
+  it("orders Alejandro revisions between their source Nightly and the next Nightly", () => {
+    const upstream = "0.1.14-nightly.20261130.5465";
+    const revision = `${upstream}.alejandro.1`;
+    expect(desktopUpdateChannelOf(revision)).toBe("nightly");
+    expect(upstreamCliReleaseVersion(revision)).toBe(upstream);
+    expect(compareSemverVersions(revision, upstream)).toBeGreaterThan(0);
+    expect(compareSemverVersions("0.1.14-nightly.20261130.5466", revision)).toBeGreaterThan(0);
+  });
+
   it("parses sha256sum output including binary-mode markers", () => {
     const checksums = parseChecksums(
       [

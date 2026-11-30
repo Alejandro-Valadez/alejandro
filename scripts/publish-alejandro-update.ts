@@ -4,6 +4,9 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
+import { cliReleaseChannelOf } from "@t3tools/shared/cliRelease";
+import { compareSemverVersions } from "@t3tools/shared/semver";
+
 import { parseUpdateManifest } from "./lib/update-manifest.ts";
 
 const [releasePath, feedPath] = process.argv.slice(2);
@@ -20,11 +23,10 @@ const manifest = parseUpdateManifest(
   manifestPath,
   "Windows",
 );
-const nightly = /^\d+\.\d+\.\d+-nightly\.\d{8}\.(\d+)$/;
-const [, run] = nightly.exec(manifest.version) ?? [];
+
 const file = manifest.files[0];
 if (
-  run === undefined ||
+  cliReleaseChannelOf(manifest.version) !== "nightly" ||
   manifest.files.length !== 1 ||
   file?.url !== `Alejandro-${manifest.version}-x64.exe`
 ) {
@@ -54,8 +56,10 @@ const previous = await NodeFSP.readFile(destination, "utf8").catch(
 );
 if (previous !== null) {
   const published = parseUpdateManifest(previous, destination, "Windows");
-  const [, publishedRun] = nightly.exec(published.version) ?? [];
-  if (publishedRun === undefined || Number(run) <= Number(publishedRun)) {
+  if (
+    cliReleaseChannelOf(published.version) !== "nightly" ||
+    compareSemverVersions(manifest.version, published.version) <= 0
+  ) {
     throw new Error(`The feed already serves ${published.version}; publish a newer Nightly.`);
   }
 }

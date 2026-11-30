@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // @effect-diagnostics nodeBuiltinImport:off - Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
+import { desktopUpdateChannelOf, upstreamCliReleaseVersion } from "@t3tools/shared/cliRelease";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
@@ -2779,7 +2780,7 @@ const resolveAlejandroPublishConfig = Effect.fn("resolveAlejandroPublishConfig")
 });
 
 export function resolveDesktopUpdateChannel(version: string): "latest" | "nightly" {
-  return /-nightly\.\d{8}\.\d+$/.test(version) ? "nightly" : "latest";
+  return desktopUpdateChannelOf(version);
 }
 
 export function isDesktopPreviewVersion(version: string): boolean {
@@ -3908,7 +3909,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   if (!options.skipBuild) {
     yield* Effect.log("[desktop-artifact] Building desktop/server/web artifacts...");
-    yield* buildDesktopBundlesUnlocked(repoRoot, appVersion, options.verbose);
+    yield* buildDesktopBundlesUnlocked(
+      repoRoot,
+      upstreamCliReleaseVersion(appVersion),
+      options.verbose,
+    );
   }
 
   const requiredBuildInputs = [
