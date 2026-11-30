@@ -184,6 +184,23 @@ describe("CommandPalette open intents", () => {
     expect([element.selectionStart, element.selectionEnd]).toEqual([0, 4]);
   });
 
+  it("offers Add project after the projects in New thread in...", async () => {
+    setup({ projects: [makeProject("Acme"), makeProject("Beta")] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ open: "new-thread-in" });
+    const addProject = page.getByRole("option", { name: /^Add project/ });
+    await expect.element(page.getByRole("option", { name: /Acme/ })).toBeVisible();
+    await expect.element(addProject).toBeVisible();
+    const options = page.getByRole("option").elements();
+    expect(options.at(-1)).toBe(addProject.element());
+    // Add project takes no jump number, so the projects keep theirs.
+    expect(addProject.element().textContent).not.toMatch(/Ctrl\+\d/);
+
+    await addProject.click();
+    await expect.element(page.getByRole("option", { name: /Acme/ })).not.toBeInTheDocument();
+  });
+
   it("shows the environment label on scratch threads without a project", async () => {
     const environmentId = EnvironmentId.make("remote");
     setup({

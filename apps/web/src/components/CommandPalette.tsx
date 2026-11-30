@@ -2162,8 +2162,8 @@ function OpenCommandPaletteDialog(props: {
                 {
                   value: NEW_THREAD_IN_GROUP,
                   label: gt`Projects`,
-                  // Every project archived and no "No project" home leaves only adding one.
-                  items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
+                  // Alejandro: adding a project is always offered after the existing ones.
+                  items: [...projectThreadItems, addProjectAction],
                 },
               ]
             : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
