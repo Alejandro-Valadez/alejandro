@@ -175,6 +175,7 @@ import type { ComposerDraftContextRecords } from "./composerContextPresentation"
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export interface ComposerPromptEditorHandle {
+  editHistory: (direction: "undo" | "redo") => void;
   focus: () => void;
   focusAt: (cursor: number) => void;
   focusAtEnd: () => void;
@@ -2271,6 +2272,9 @@ function ComposerPromptEditorTiptapInner(
   useImperativeHandle(
     editorRef,
     () => ({
+      editHistory: (direction) => {
+        if (editor?.isEditable) editor.chain().focus()[direction]().run();
+      },
       focus: () => {
         // The collapsed cursor cannot say where inside `$name` text a caret
         // sits, so restoring the caret passes along its exact offset.

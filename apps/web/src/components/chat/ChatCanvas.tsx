@@ -53,6 +53,7 @@ export function ChatCanvas({
   composerOverlayElement,
   detailsCardTopInset = 0,
   rightPanelOpen,
+  detailsCardInlineAllowed = true,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "className" | "style" | "ref"> & {
@@ -65,6 +66,7 @@ export function ChatCanvas({
   preview: ChatCanvasPreview | null;
   composerOverlayElement: HTMLElement | null;
   detailsCardTopInset?: number;
+  detailsCardInlineAllowed?: boolean;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
@@ -160,7 +162,7 @@ export function ChatCanvas({
     detailsCardMeasurement,
     threadRef,
     preview,
-    detailsCardInlineOpen,
+    detailsCardInlineOpen: detailsCardInlineAllowed && detailsCardInlineOpen,
   });
   const context = {
     container: model.container,
@@ -169,8 +171,8 @@ export function ChatCanvas({
     previewKey: preview?.key ?? null,
     measureDetailsCard: store.getState().measureDetailsCard,
     detailsCardTopInset: model.detailsCardTopInset,
-    preferredDetailsCard: model.preferredDetailsCard,
-    detailsCardPlacement: model.detailsCardPlacement,
+    preferredDetailsCard: detailsCardInlineAllowed ? model.preferredDetailsCard : null,
+    detailsCardPlacement: detailsCardInlineAllowed ? model.detailsCardPlacement : null,
   };
   const { layout } = context;
   const frame = layout.overlapsChat ? layout.frame : null;

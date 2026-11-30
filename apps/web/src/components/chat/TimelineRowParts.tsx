@@ -8,7 +8,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export const MESSAGE_HEADING_LEVEL = 3;
 
 export function MessageAuthorHeading({ children }: { children: string }) {
-  return <h3 className="sr-only select-none">{children}</h3>;
+  return (
+    <h3 data-message-author className="sr-only select-none">
+      {children}
+    </h3>
+  );
 }
 
 export function TimelineRowTimestamp({

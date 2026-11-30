@@ -30,6 +30,7 @@ import {
   attachmentUploadFailureText,
   type AttachmentUploadState,
 } from "../../lib/attachmentUploadState";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAttachmentUploadProgress } from "../../hooks/useAttachmentUploadProgress";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import {
@@ -757,6 +758,7 @@ export function ComposerAttachInput({
   return (
     <input
       ref={ref}
+      data-docs-attachment-input=""
       type="file"
       multiple
       className="hidden"

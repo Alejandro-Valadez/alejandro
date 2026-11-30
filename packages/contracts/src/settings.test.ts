@@ -9,6 +9,7 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -23,6 +24,7 @@ import {
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
+const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -73,6 +75,21 @@ describe("storage cleanup settings", () => {
     expect(() =>
       decodeServerSettingsPatch({ storageCleanup: { worktreeKeepWhen: "unknown" } }),
     ).toThrow();
+  });
+});
+
+describe("ClientSettings workspace layout", () => {
+  it("opens in Docs for new and legacy settings", () => {
+    expect(decodeClientSettings({}).workspaceLayout).toBe("docs");
+    expect(decodeClientSettings({ docsModeEnabled: false }).workspaceLayout).toBe("docs");
+  });
+
+  it("keeps an explicit standard layout preference", () => {
+    const patch = decodeClientSettingsPatch({ workspaceLayout: "standard" });
+    expect(patch).toEqual({ workspaceLayout: "standard" });
+    expect(
+      decodeClientSettings(encodeClientSettings(decodeClientSettings(patch))).workspaceLayout,
+    ).toBe("standard");
   });
 });
 

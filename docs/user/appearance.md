@@ -2,6 +2,12 @@
 
 Customize T3 Code's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
 
+## Workspace layout
+
+Alejandro opens in Docs mode. Go to **Settings → Appearance → Interface** and turn off
+**Docs mode** to use the standard layout. You can also switch layouts with **Ctrl+Alt+D**.
+Your choice carries over when you reopen the app.
+
 ## Switch themes and appearance
 
 - **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
