@@ -313,7 +313,61 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
-  it.effect("omits update feeds for pull request preview builds", () =>
+  it.effect("uses the Alejandro feed only for Windows releases when configured", () =>
+    Effect.gen(function* () {
+      const version = "0.1.14-nightly.20261130.5465";
+      const nightly = yield* createBuildConfig(
+        "win",
+        "nsis",
+        version,
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const preview = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "0.1.14-pr.8182.1",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      const mac = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        version,
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+
+      assert.deepStrictEqual(nightly.publish, [
+        {
+          provider: "generic",
+          url: "https://example.test/alejandro-updates/",
+          channel: "nightly",
+        },
+      ]);
+      assert.isNull(preview.publish);
+      assert.isNull(mac.publish);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              ALEJANDRO_DESKTOP_UPDATE_URL: "https://example.test/alejandro-updates",
+              GITHUB_REPOSITORY: "pingdotgg/t3code",
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("omits update feeds for previews and avoids the stock T3 Code feed", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
         "mac",
@@ -346,14 +400,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
       assert.isNull(preview.publish);
       assert.isNull(previewChannel.publish);
-      assert.deepStrictEqual(release.publish, [
-        {
-          provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
-          releaseType: "release",
-        },
-      ]);
+      assert.isNull(release.publish);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
