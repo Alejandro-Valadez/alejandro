@@ -66,7 +66,6 @@ import {
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
-  BrainIcon,
   FileTextIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
@@ -2057,17 +2056,6 @@ function OpenCommandPaletteDialog(props: {
       await updateClientSettings({
         workspaceLayout: getClientSettings().workspaceLayout === "docs" ? "standard" : "docs",
       });
-    },
-  });
-
-  actionItems.push({
-    kind: "action",
-    value: "action:assistant",
-    searchTerms: ["assistant", "memory", "routines", "home"],
-    title: gt("Open assistant"),
-    icon: <BrainIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/assistant" });
     },
   });
 

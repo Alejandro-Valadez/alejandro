@@ -85,8 +85,16 @@ export const CLI_RELEASE_CHANNELS: ReadonlyArray<CliReleaseChannel> = [
   "preview",
 ];
 
+const ALEJANDRO_NIGHTLY_REVISION = /^(\d+\.\d+\.\d+-nightly\.\d{8}\.\d+)\.alejandro\.[1-9]\d*$/;
+
+export function upstreamCliReleaseVersion(version: string): string {
+  return ALEJANDRO_NIGHTLY_REVISION.exec(version)?.[1] ?? version;
+}
+
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
-  const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
+  const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(
+    upstreamCliReleaseVersion(version),
+  )?.[1];
   return channel === "nightly" || channel === "preview" ? channel : "stable";
 }
 

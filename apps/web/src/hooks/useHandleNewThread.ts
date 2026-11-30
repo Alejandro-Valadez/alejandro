@@ -5,8 +5,6 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type ProviderInteractionMode,
   type ScopedProjectRef,
   type T3ProjectFile,
   type ThreadGroup,
@@ -121,8 +119,6 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
-      modelSelection?: ModelSelection;
-      interactionMode?: ProviderInteractionMode;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -141,19 +137,12 @@ export function createNewThreadHandler(router: AnyRouter) {
       setLogicalProjectDraftThreadId,
       setModelSelection,
       setPrompt,
-      setInteractionMode,
     } = useComposerDraftStore.getState();
     // Never over text the user wrote: a draft can gain some while this awaits.
-    const seedDraft = (draftId: DraftId) => {
+    const seedPrompt = (draftId: DraftId) => {
+      if (options?.prompt === undefined) return;
       if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
-      if (options?.modelSelection) {
-        setModelSelection(draftId, options.modelSelection, {
-          explicit: true,
-          replaceOptions: true,
-        });
-      }
-      if (options?.interactionMode) setInteractionMode(draftId, options.interactionMode);
-      if (options?.prompt !== undefined) setPrompt(draftId, options.prompt);
+      setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
     const carrySourceShell =
@@ -370,7 +359,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           draftId: emptyStoredDraftThread.draftId,
           threadId: emptyStoredDraftThread.threadId,
         };
-        seedDraft(emptyStoredDraftThread.draftId);
+        seedPrompt(emptyStoredDraftThread.draftId);
         applyProjectFile?.(emptyStoredDraftThread.draftId);
         const routeTargetAfterWrites = getCurrentRouteTarget();
         if (
@@ -412,7 +401,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         interactionMode: latestActiveDraftThread.interactionMode,
         ...pickExplicitWorkspaceOptions(options),
       });
-      seedDraft(currentRouteTarget.draftId);
+      seedPrompt(currentRouteTarget.draftId);
       return Promise.resolve({
         draftId: currentRouteTarget.draftId,
         threadId: latestActiveDraftThread.threadId,
@@ -444,7 +433,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       if (modelSelectionOverride) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });
       }
-      seedDraft(draftId);
+      seedPrompt(draftId);
       defaultEnvMode?.applyProjectFile(draftId);
       await router.navigate({
         to: "/draft/$draftId",

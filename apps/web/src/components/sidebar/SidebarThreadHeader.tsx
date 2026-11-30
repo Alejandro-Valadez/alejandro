@@ -1,14 +1,5 @@
 import { useGT } from "gt-react";
-import {
-  BrainIcon,
-  FolderPlusIcon,
-  HistoryIcon,
-  MessageCircleIcon,
-  PlusIcon,
-  SearchIcon,
-  SquarePenIcon,
-  XIcon,
-} from "lucide-react";
+import { FolderPlusIcon, HistoryIcon, PlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -29,9 +20,6 @@ export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
   onNewProject: () => void;
-  onQuickChat: () => void;
-  onAssistant: () => void;
-  quickChatDisabled: boolean;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -52,9 +40,6 @@ export function SidebarThreadHeader({
   hasProjects,
   projectScope,
   onNewProject,
-  onQuickChat,
-  onAssistant,
-  quickChatDisabled,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -178,20 +163,6 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
-        {docsMode ? null : (
-          <>
-            <SidebarHeaderIconButton label={gt("Assistant")} onClick={onAssistant}>
-              <BrainIcon />
-            </SidebarHeaderIconButton>
-            <SidebarHeaderIconButton
-              label={gt("Quick Chat")}
-              disabled={quickChatDisabled}
-              onClick={onQuickChat}
-            >
-              <MessageCircleIcon />
-            </SidebarHeaderIconButton>
-          </>
-        )}
         {hasProjects ? projectScope : null}
         {docsMode && hasProjects ? (
           <SidebarHeaderIconButton label={gt("Add project")} onClick={onNewProject}>

@@ -121,6 +121,7 @@ describe("sidebar header new thread", () => {
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      workspaceLayout: "standard",
       boringSidebarEnabled: scenario.mode === "boring",
     });
     const projects = [project("active"), project("idle")].slice(0, scenario.count);
@@ -146,6 +147,12 @@ describe("sidebar header new thread", () => {
       </SidebarProvider>,
     );
 
+    await expect
+      .element(screen.getByRole("button", { name: "Quick Chat", exact: true }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Assistant", exact: true }))
+      .not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }), {
       modifiers: scenario.shift ? ["Shift"] : [],
     });
