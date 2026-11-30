@@ -43,6 +43,7 @@ export class DesktopApplicationMenu extends Context.Service<
 >()("@t3tools/desktop/window/DesktopApplicationMenu") {}
 
 type DesktopApplicationMenuRuntimeServices =
+  | DesktopEnvironment.DesktopEnvironment
   | DesktopUpdates.DesktopUpdates
   | DesktopWindow.DesktopWindow
   | ElectronShell.ElectronShell
@@ -87,9 +88,18 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
   const electronDialog = yield* ElectronDialog.ElectronDialog;
   const result = yield* updates.check("menu");
   const updateState = result.state;
+  const { branding } = yield* DesktopEnvironment.DesktopEnvironment;
+  const displayAppName = (message: string) => message.replace("T3 Code", branding.baseName);
+
+  const showUpdateMessage = (options: Electron.MessageBoxOptions) =>
+    electronDialog.showMessageBox({
+      ...options,
+      message: displayAppName(options.message),
+      ...(options.detail === undefined ? {} : { detail: displayAppName(options.detail) }),
+    });
 
   if (updateState.status === "up-to-date") {
-    yield* electronDialog.showMessageBox({
+    yield* showUpdateMessage({
       type: "info",
       title: m(msg("You're up to date!")),
       message: m(
@@ -98,7 +108,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       buttons: [m(msg("OK"))],
     });
   } else if (updateState.status === "available") {
-    const { response } = yield* electronDialog.showMessageBox({
+    const { response } = yield* showUpdateMessage({
       type: "info",
       title: m(msg("Update available")),
       message:
@@ -112,7 +122,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     });
     if (response === 0) yield* updates.download;
   } else if (updateState.status === "downloading") {
-    yield* electronDialog.showMessageBox({
+    yield* showUpdateMessage({
       type: "info",
       title: m(msg("Update downloading")),
       message:
@@ -123,7 +133,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     });
   } else if (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
-    const { response } = yield* electronDialog.showMessageBox({
+    const { response } = yield* showUpdateMessage({
       type: "info",
       title: m(msg("Update ready")),
       message:
@@ -137,7 +147,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     });
     if (response === 0) yield* updates.install;
   } else if (updateState.status === "error") {
-    yield* electronDialog.showMessageBox({
+    yield* showUpdateMessage({
       type: "warning",
       title: m(msg("Update check failed")),
       message: m(msg("Could not check for updates.")),

@@ -1,3 +1,4 @@
+import { APP_BASE_NAME } from "../../branding";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -94,6 +95,7 @@ export const ChatHeader = memo(function ChatHeader({
   onFindInThread,
 }: ChatHeaderProps) {
   const gt = useGT();
+  const linkOriginLabel = activeThreadLinkOrigin?.replace(/^T3 Code(?= · |$)/, APP_BASE_NAME);
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
@@ -420,20 +422,20 @@ export const ChatHeader = memo(function ChatHeader({
               <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
             </SharedTooltipTrigger>
           )}
-          {renamingTitle === null && activeThreadLinkOrigin ? (
+          {renamingTitle === null && linkOriginLabel ? (
             <SharedTooltipTrigger
               render={<Badge variant="info" size="sm" />}
               label={
                 <>
                   <T>
-                    Started by an agent on <Var>{activeThreadLinkOrigin}</Var> through a linked
+                    Started by an agent on <Var>{linkOriginLabel}</Var> through a linked
                     environment.
                   </T>
                 </>
               }
             >
               <T>
-                From <Var>{activeThreadLinkOrigin}</Var>
+                From <Var>{linkOriginLabel}</Var>
               </T>
             </SharedTooltipTrigger>
           ) : null}
