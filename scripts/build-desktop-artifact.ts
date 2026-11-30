@@ -2764,6 +2764,20 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
   };
 });
 
+const resolveAlejandroPublishConfig = Effect.fn("resolveAlejandroPublishConfig")(function* (
+  channel: "latest" | "nightly",
+) {
+  const configuredUrl = yield* Config.String("ALEJANDRO_DESKTOP_UPDATE_URL").pipe(Config.option);
+  if (Option.isNone(configuredUrl)) return undefined;
+
+  const url = new URL(configuredUrl.value.trim());
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("ALEJANDRO_DESKTOP_UPDATE_URL must be an HTTPS directory URL.");
+  }
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  return { provider: "generic", url: url.href, channel };
+});
+
 export function resolveDesktopUpdateChannel(version: string): "latest" | "nightly" {
   return /-nightly\.\d{8}\.\d+$/.test(version) ? "nightly" : "latest";
 }
@@ -2882,7 +2896,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
+    const publishConfig =
+      (platform === "win" ? yield* resolveAlejandroPublishConfig(updateChannel) : undefined) ??
+      (yield* resolveGitHubPublishConfig(updateChannel));
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {
