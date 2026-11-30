@@ -149,6 +149,8 @@ export interface RightPanelTabsProps {
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
   selectionScope?: string | null;
+  integratedTitleBar?: boolean;
+  addSurfaceMenuRequest?: number;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
@@ -1285,7 +1287,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
-  const ownsDesktopTitleBar = isElectron && props.mode === "inline";
+  const ownsDesktopTitleBar =
+    isElectron && props.mode === "inline" && props.integratedTitleBar !== false;
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -1297,6 +1300,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     endId: string;
   } | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
+  const [lastSurfaceMenuRequest, setLastSurfaceMenuRequest] = useState(0);
   const [tabScrollState, setTabScrollState] = useState({
     hasOverflow: false,
     canScrollLeft: false,
@@ -1328,6 +1332,16 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       return true;
     },
   }));
+
+  if (props.open === false && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
+  if (
+    props.open &&
+    props.addSurfaceMenuRequest &&
+    props.addSurfaceMenuRequest !== lastSurfaceMenuRequest
+  ) {
+    setLastSurfaceMenuRequest(props.addSurfaceMenuRequest);
+    if (props.activeSurfaceId !== null) setAddSurfaceMenuOpen(true);
+  }
 
   const updateTabScrollState = (viewport: HTMLDivElement, availableWidth: number) => {
     // The arrows take up space in the strip only while the tabs overflow.
@@ -1729,7 +1743,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && props.integratedTitleBar !== false && !props.layoutControls
+            ? "pr-28"
+            : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,

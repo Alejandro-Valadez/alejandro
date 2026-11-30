@@ -70,12 +70,14 @@ function identityKey(value: string) {
 }
 
 interface DraftHeroHeadlineProps {
+  readonly compact?: boolean;
   readonly draftId: DraftId | null;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectTitle: string | null;
 }
 
 export function DraftHeroHeadline({
+  compact = false,
   draftId,
   activeProjectRef,
   activeProjectTitle,
@@ -244,6 +246,15 @@ export function DraftHeroHeadline({
         machineLabel={environment?.label ?? null}
         serverVersion={environment?.serverConfig?.environment.serverVersion ?? null}
       />
+    );
+  }
+
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {projectSelector}
+        {orStartWithoutProject}
+      </div>
     );
   }
 

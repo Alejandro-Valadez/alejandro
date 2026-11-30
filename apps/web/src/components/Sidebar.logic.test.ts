@@ -872,6 +872,28 @@ describe("Working shelf (beta)", () => {
       });
     });
 
+    it("keeps the active order when Docs puts Working above the active list", () => {
+      const docsItems = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("working-header"),
+        row("w1", "working"),
+        marker("pinned-divider"),
+        row("a1", "active"),
+        row("a2", "active"),
+        marker("settled-header"),
+        row("s1", "settled"),
+      ];
+      expect(resolveSidebarDropTarget(docsItems, "a2", "w1")).toBeNull();
+      expect(resolveSidebarDropTarget(docsItems, "p1", "a2")).toEqual({
+        section: "active",
+        pinnedOrder: [],
+        activeOrder: ["a1", "a2", "p1"],
+        rows: ["a1", "a2", "p1"],
+        group: null,
+      });
+    });
+
     describe("reordering with cached offline configuration", () => {
       const onlineEnvironmentId = EnvironmentId.make("online");
       const offlineEnvironmentId = EnvironmentId.make("offline");

@@ -15,6 +15,7 @@ import {
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { deriveLogicalProjectKeyFromSettings } from "@t3tools/client-runtime/state/project-grouping";
 import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
@@ -229,6 +230,59 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
     title: `Thread ${index}`,
   });
 }
+
+describe("Docs sidebar", () => {
+  it.each(["keyboard", "pointer"] as const)(
+    "opens a search result outside the selected project with the %s",
+    async (inputMethod) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workspaceLayout: "docs" });
+      const activeProject = project("active");
+      const otherProject = project("other");
+      const ui = useUiStateStore.getState();
+      stack.defer(() => ui.setSidebarProjectScopeKeys(ui.sidebarProjectScopeKeys));
+      ui.setSidebarProjectScopeKeys([
+        deriveLogicalProjectKeyFromSettings(activeProject, getClientSettings()),
+      ]);
+      vi.mocked(useProjects).mockReturnValue([activeProject, otherProject]);
+      vi.mocked(useQuietThreadShells).mockReturnValue([
+        threadShell(activeProject.id, 1),
+        threadShell(otherProject.id, 2),
+      ]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+      vi.mocked(useHandleNewThread).mockReturnValue({
+        activeDraftThread: null,
+        activeThread: null,
+        defaultProjectRef: null,
+        defaultProjectFallbackReady: true,
+        handleNewThread: vi.fn().mockResolvedValue(null),
+        routeDraftId: null,
+        routeThreadRef: null,
+      });
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+      const navigate = vi.spyOn(screen.router!, "navigate");
+      await expect.element(screen.getByText("Thread 1", { exact: true })).toBeVisible();
+      await expect.element(screen.getByText("Thread 2", { exact: true })).not.toBeInTheDocument();
+      const search = screen.getByRole("combobox", { name: "Search threads" });
+      await userEvent.fill(search, "Thread 2");
+      const option = screen.getByRole("option", { name: /Thread 2/ });
+      await expect.element(option).toBeVisible();
+      if (inputMethod === "keyboard") await userEvent.keyboard("{Enter}");
+      else await userEvent.click(option);
+      await expect.element(search).toHaveValue("");
+      expect(navigate).toHaveBeenCalledWith({
+        to: "/$environmentId/$threadId",
+        params: { environmentId: "local", threadId: "thread-2" },
+      });
+    },
+  );
+});
 
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
@@ -949,7 +1003,11 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      workspaceLayout: "standard",
+      sidebarRowLayout: layout,
+    });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");

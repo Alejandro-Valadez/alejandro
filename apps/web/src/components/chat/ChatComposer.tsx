@@ -362,6 +362,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 }
 
 export interface ChatComposerHandle {
+  editHistory: ComposerPromptEditorHandle["editHistory"];
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
   addDroppedFiles: (files: File[]) => void;
@@ -447,6 +448,8 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  onDocsAttachmentInput?: ((node: HTMLInputElement | null) => void) | undefined;
+  docsControlsHost?: HTMLDivElement | null;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -3050,6 +3053,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
+        docsControlsHost={props.docsControlsHost ?? null}
         environmentId={environmentId}
         workspaceCwd={gitCwd}
         routeKind={typeof composerDraftTarget === "string" ? "draft" : routeKind}
@@ -3932,6 +3936,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   useImperativeHandle(
     composerRef,
     () => ({
+      editHistory: (direction) => composerEditorRef.current?.editHistory(direction),
       focusAtEnd: () => {
         composerEditorRef.current?.focusAtEnd();
       },
@@ -4056,11 +4061,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         flushSync(() => setIsComposerFocused(true));
         const shell = composerFormRef.current?.closest('[data-slot="composer-shell"]');
-        const trigger = Array.from(
-          shell?.querySelectorAll<HTMLButtonElement>(
-            `button[data-composer-shortcut~="${command}"]:not(:disabled)`,
-          ) ?? [],
-        ).find(
+        const selector = `button[data-composer-shortcut~="${command}"]:not(:disabled)`;
+        const trigger = [
+          ...(props.docsControlsHost?.querySelectorAll<HTMLButtonElement>(selector) ?? []),
+          ...(shell?.querySelectorAll<HTMLButtonElement>(selector) ?? []),
+        ].find(
           (element) =>
             !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
         );
@@ -4262,6 +4267,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProvider,
       selectedProviderModels,
       compactThreadContextStable,
+      props.docsControlsHost,
     ],
   );
 
@@ -4432,7 +4438,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       </ComposerBanner.Dock>
       {showComposerAttachAction ? (
         <ComposerAttachInput
-          ref={composerAttachInputRef}
+          ref={(input) => {
+            composerAttachInputRef.current = input;
+            props.onDocsAttachmentInput?.(input);
+          }}
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}
@@ -4680,7 +4689,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt`Choose a project above to start a thread`
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                              : (offeredPromptSuggestion ??
+                                (props.docsControlsHost
+                                  ? gt`Type your message`
+                                  : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

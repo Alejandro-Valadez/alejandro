@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { DocsEffortControl } from "../docsMode/DocsEffortControl";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -41,6 +43,7 @@ import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 const MODEL_TRIGGER_STATES = "data-popup-open:bg-accent data-popup-open:text-foreground";
 
 export function ComposerControlsBar(props: {
+  docsControlsHost?: HTMLDivElement | null;
   environmentId: EnvironmentId;
   workspaceCwd: string | null;
   routeKind: ChatComposerProps["routeKind"];
@@ -166,6 +169,7 @@ export function ComposerControlsBar(props: {
     promptUltrathink,
     onPromptEdit,
   });
+  const docsControlsHost = props.docsControlsHost ?? null;
   const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
   const restingBlockDefs = showModeBlock
     ? [
@@ -193,7 +197,7 @@ export function ComposerControlsBar(props: {
       compact={false}
       isComposerOwned
       // The trigger grows away from this edge when its model or effort label changes.
-      popupAlign={composerControlsCollapsed ? "start" : "end"}
+      popupAlign={composerControlsCollapsed || docsControlsHost ? "start" : "end"}
       disabled={providerCatalogPending || isSendBusy}
       multipleModelsEnabled={multipleModelsEnabled}
       multipleModelSelections={multipleModelSelections}
@@ -221,20 +225,29 @@ export function ComposerControlsBar(props: {
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
-      triggerSuffix={effort.suffix}
+      triggerSuffix={docsControlsHost ? null : effort.suffix}
+      {...(docsControlsHost ? { triggerAriaLabel: gt("Model") } : {})}
       triggerDetail={effort.detail}
       triggerShortcuts={
-        pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
+        docsControlsHost
+          ? undefined
+          : pickerOwnsModeShortcut
+            ? "composer.effort composer.mode"
+            : "composer.effort"
       }
-      effortColumn={<ComposerEffortColumn traits={traitsInput} />}
-      footer={
-        <ComposerPickerFooter
-          traits={traitsInput}
-          runtimeMode={compatibleRuntimeMode}
-          runtimeModeOptions={compatibleRuntimeModeOptions}
-          onRuntimeModeChange={handleRuntimeModeChange}
-        />
-      }
+      {...(!docsControlsHost
+        ? {
+            effortColumn: <ComposerEffortColumn traits={traitsInput} />,
+            footer: (
+              <ComposerPickerFooter
+                traits={traitsInput}
+                runtimeMode={compatibleRuntimeMode}
+                runtimeModeOptions={compatibleRuntimeModeOptions}
+                onRuntimeModeChange={handleRuntimeModeChange}
+              />
+            ),
+          }
+        : {})}
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
       instanceIndicatorBackground={
@@ -251,7 +264,7 @@ export function ComposerControlsBar(props: {
       {...(onAddProvider ? { onAddProvider } : {})}
     />
   );
-  return showProviderUnavailable ? (
+  const unavailablePicker = (
     <ComposerControl
       type="button"
       disabled={!providerSetupInstanceId}
@@ -266,6 +279,25 @@ export function ComposerControlsBar(props: {
       <CircleAlertIcon className="size-4" />
       {providerSetupInstanceId ? gt`Open provider settings` : gt`No provider available`}
     </ComposerControl>
+  );
+  if (docsControlsHost) {
+    return createPortal(
+      <>
+        {showProviderUnavailable ? unavailablePicker : composerModelPicker}
+        <span data-docs-divider />
+        <DocsEffortControl
+          traits={traitsInput}
+          disabled={providerCatalogPending || isSendBusy}
+          runtimeMode={compatibleRuntimeMode}
+          runtimeModeOptions={compatibleRuntimeModeOptions}
+          onRuntimeModeChange={handleRuntimeModeChange}
+        />
+      </>,
+      docsControlsHost,
+    );
+  }
+  return showProviderUnavailable ? (
+    unavailablePicker
   ) : (
     <>
       {composerModelPicker}

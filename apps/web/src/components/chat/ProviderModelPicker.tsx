@@ -123,7 +123,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   /** Names the suffix for the tooltip and screen readers. */
   triggerDetail?: string | null;
   /** Composer shortcuts this trigger answers besides the picker's own. */
-  triggerShortcuts?: string;
+  triggerShortcuts?: string | undefined;
   /**
    * Docks an effort column beside the list and a footer under both. The popup then stays open
    * until Escape or an outside press, and picking a model moves focus to its levels.
@@ -371,6 +371,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         render={
           <ComposerControl
             ref={triggerRef}
+            title={props.triggerAriaLabel ? triggerTooltipContent : undefined}
             aria-label={[
               props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel,
               props.triggerDetail,

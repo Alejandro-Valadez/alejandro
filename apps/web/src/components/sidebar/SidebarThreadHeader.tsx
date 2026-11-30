@@ -1,5 +1,14 @@
 import { useGT } from "gt-react";
-import { HistoryIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  BrainIcon,
+  FolderPlusIcon,
+  HistoryIcon,
+  MessageCircleIcon,
+  PlusIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -16,8 +25,13 @@ import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } 
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
 
 export interface SidebarThreadHeaderProps {
+  docsMode?: boolean;
   hasProjects: boolean;
   projectScope: ReactNode;
+  onNewProject: () => void;
+  onQuickChat: () => void;
+  onAssistant: () => void;
+  quickChatDisabled: boolean;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -34,8 +48,13 @@ export interface SidebarThreadHeaderProps {
 }
 
 export function SidebarThreadHeader({
+  docsMode = false,
   hasProjects,
   projectScope,
+  onNewProject,
+  onQuickChat,
+  onAssistant,
+  quickChatDisabled,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -59,8 +78,40 @@ export function SidebarThreadHeader({
     ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
     : gt`New thread`;
 
+  const newThreadButton = (
+    <SidebarHeaderIconButton
+      label={gt("New thread")}
+      tooltip={
+        showNewThreadInProjectHint ? (
+          <span className="flex flex-col gap-0.5">
+            <span>{newThreadLabel}</span>
+            <span className="text-muted-foreground">
+              {newThreadInProjectShortcutLabel
+                ? gt("New thread in current project: Shift+click ({shortcut})", {
+                    shortcut: newThreadInProjectShortcutLabel,
+                  })
+                : gt("New thread in current project: Shift+click")}
+            </span>
+          </span>
+        ) : (
+          newThreadLabel
+        )
+      }
+      disabled={newThreadDisabled}
+      onClick={onNewThread}
+    >
+      {docsMode ? <PlusIcon /> : <SquarePenIcon />}
+    </SidebarHeaderIconButton>
+  );
+
   return (
-    <div className="isolate flex items-center gap-1">
+    <div data-docs-sidebar-header={docsMode || undefined} className="isolate flex items-center gap-1">
+      {docsMode ? (
+        <div data-docs-sidebar-name>
+          <span>{gt("Document tabs")}</span>
+          {newThreadButton}
+        </div>
+      ) : null}
       <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
@@ -127,28 +178,27 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
+        {docsMode ? null : (
+          <>
+            <SidebarHeaderIconButton label={gt("Assistant")} onClick={onAssistant}>
+              <BrainIcon />
+            </SidebarHeaderIconButton>
+            <SidebarHeaderIconButton
+              label={gt("Quick Chat")}
+              disabled={quickChatDisabled}
+              onClick={onQuickChat}
+            >
+              <MessageCircleIcon />
+            </SidebarHeaderIconButton>
+          </>
+        )}
         {hasProjects ? projectScope : null}
-        <SidebarHeaderIconButton
-          label={gt`New thread`}
-          tooltip={
-            showNewThreadInProjectHint ? (
-              <span className="flex flex-col gap-0.5">
-                <span>{newThreadLabel}</span>
-                <span className="text-muted-foreground">
-                  {newThreadInProjectShortcutLabel
-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
-                    : gt`New thread in current project: Shift+click`}
-                </span>
-              </span>
-            ) : (
-              newThreadLabel
-            )
-          }
-          disabled={newThreadDisabled}
-          onClick={onNewThread}
-        >
-          <SquarePenIcon />
-        </SidebarHeaderIconButton>
+        {docsMode && hasProjects ? (
+          <SidebarHeaderIconButton label={gt("Add project")} onClick={onNewProject}>
+            <FolderPlusIcon />
+          </SidebarHeaderIconButton>
+        ) : null}
+        {docsMode ? null : newThreadButton}
       </div>
     </div>
   );

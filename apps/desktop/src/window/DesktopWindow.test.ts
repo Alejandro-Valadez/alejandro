@@ -1,6 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { DesktopSnapShotId } from "@t3tools/contracts";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  DesktopSnapShotId,
+  type ClientSettings,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -251,6 +255,8 @@ function layerTest(input: {
   readonly focusedWindow?: Electron.BrowserWindow;
   readonly fallbackWindow?: Electron.BrowserWindow;
   readonly platform?: NodeJS.Platform;
+  readonly clientWorkspaceLayout?: ClientSettings["workspaceLayout"];
+  readonly systemUsesDarkColors?: boolean;
   readonly appearanceWindows?: ReadonlyArray<{
     readonly window: Electron.BrowserWindow;
     readonly titleBarOverlay: boolean;
@@ -340,7 +346,14 @@ function layerTest(input: {
           ? layerDesktopEnvironment
           : layerDesktopEnvironmentFor(input.platform),
         layerDesktopAppSettings,
-        layerDesktopClientSettings,
+        input.clientWorkspaceLayout
+          ? Layer.mock(DesktopClientSettings.DesktopClientSettings)({
+              get: Effect.succeedSome({
+                ...DEFAULT_CLIENT_SETTINGS,
+                workspaceLayout: input.clientWorkspaceLayout,
+              }),
+            })
+          : layerDesktopClientSettings,
         layerDesktopServerExposure,
         DesktopState.layer,
         layerElectronApp,
@@ -360,7 +373,11 @@ function layerTest(input: {
           copyText: input.onCopyText ?? (() => Effect.void),
           showItemInFolder: () => Effect.void,
         } satisfies ElectronShell.ElectronShell["Service"]),
-        layerElectronTheme,
+        Layer.succeed(ElectronTheme.ElectronTheme, {
+          shouldUseDarkColors: Effect.succeed(input.systemUsesDarkColors ?? false),
+          setSource: () => Effect.void,
+          onUpdated: () => Effect.void,
+        }),
         layerElectronWindow,
         Layer.succeed(DesktopPrimaryPaste.DesktopPrimaryPaste, {
           enabled: input.primaryPasteEnabled ?? true,
@@ -802,6 +819,33 @@ describe("DesktopWindow", () => {
             );
           }
         }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect.each([
+    { layout: "docs", symbolColor: "#1f2937" },
+    { layout: "standard", symbolColor: "#f8fafc" },
+  ] as const)(
+    "keeps $layout Windows caption controls legible under the dark system theme",
+    ({ layout, symbolColor }) =>
+      Effect.gen(function* () {
+        const overlay = makeFakeBrowserWindow();
+        const layer = layerTest({
+          window: overlay.window,
+          createCount: yield* Ref.make(0),
+          mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+          platform: "win32",
+          clientWorkspaceLayout: layout,
+          systemUsesDarkColors: true,
+          appearanceWindows: [{ window: overlay.window, titleBarOverlay: true }],
+        });
+        yield* Effect.gen(function* () {
+          const desktopWindow = yield* DesktopWindow.DesktopWindow;
+          yield* desktopWindow.syncAppearance;
+        }).pipe(Effect.provide(layer));
+        assert.include(vi.mocked(overlay.window.setTitleBarOverlay).mock.calls[0]?.[0], {
+          symbolColor,
+        });
       }),
   );
 

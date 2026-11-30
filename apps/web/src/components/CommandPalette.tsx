@@ -66,6 +66,8 @@ import {
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
+  BrainIcon,
+  FileTextIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -122,7 +124,7 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { useClientSettings } from "../hooks/useSettings";
+import { getClientSettings, updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1984,6 +1986,31 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:docs-mode",
+    searchTerms: ["docs", "document", "disguise", "google", "writing", "mode"],
+    title: gt("Toggle Docs mode"),
+    icon: <FileTextIcon className={ITEM_ICON_CLASS} />,
+    shortcutCommand: "docsMode.toggle",
+    run: async () => {
+      await updateClientSettings({
+        workspaceLayout: getClientSettings().workspaceLayout === "docs" ? "standard" : "docs",
+      });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:assistant",
+    searchTerms: ["assistant", "memory", "routines", "home"],
+    title: gt("Open assistant"),
+    icon: <BrainIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/assistant" });
     },
   });
 

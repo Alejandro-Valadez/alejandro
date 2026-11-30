@@ -53,6 +53,7 @@ import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
+  docsMode?: boolean;
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
@@ -78,6 +79,7 @@ function resolveRenameCommit(input: {
 }
 
 export const ChatHeader = memo(function ChatHeader({
+  docsMode = false,
   activeThreadEnvironmentId,
   activeThreadId,
   activeThreadTitle,
@@ -99,6 +101,15 @@ export const ChatHeader = memo(function ChatHeader({
       ? gt`No project`
       : resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
     : undefined;
+  const projectLabel =
+    docsMode && activeProject && !activeProject.isScratch && !activeProject.hasCustomTitle
+      ? (activeProject.repositoryIdentity?.rootPath
+          ?.split(/[\\/]+/)
+          .filter(Boolean)
+          .at(-1) ??
+        activeProject.repositoryIdentity?.name ??
+        activeProjectName)
+      : activeProjectName;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
   const breadcrumbContainerRef = useRef<HTMLDivElement>(null);
@@ -166,7 +177,7 @@ export const ChatHeader = memo(function ChatHeader({
     };
   }, [
     // Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
-    activeProjectName,
+    projectLabel,
     activeThreadTitle,
     parentThreadLink,
     interfaceFont,
@@ -272,9 +283,10 @@ export const ChatHeader = memo(function ChatHeader({
   return (
     <div
       ref={breadcrumbContainerRef}
+      data-docs-thread-title={docsMode || undefined}
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
+        !docsMode && (rightPanelOpen ? "pr-10" : "pr-24"),
       )}
       onContextMenu={handleHeaderContextMenu}
     >
@@ -284,7 +296,7 @@ export const ChatHeader = memo(function ChatHeader({
       >
         {activeProject ? (
           <>
-            <WorkspaceBreadcrumbItem className="shrink">
+            <WorkspaceBreadcrumbItem className={docsMode ? "max-w-[45%] shrink" : "shrink"}>
               <SharedTooltipTrigger
                 render={
                   <button
@@ -302,10 +314,10 @@ export const ChatHeader = memo(function ChatHeader({
                   </>
                 }
               >
-                <ProjectFavicon project={activeProject} className="size-3.5" />
+                {docsMode ? null : <ProjectFavicon project={activeProject} className="size-3.5" />}
                 <MiddleTruncate
                   data-slot="workspace-breadcrumb-text"
-                  value={activeProjectName ?? ""}
+                  value={projectLabel ?? ""}
                   showTitle={false}
                   variant="cap-aligned"
                 />
