@@ -30,7 +30,6 @@ import {
   attachmentUploadFailureText,
   type AttachmentUploadState,
 } from "../../lib/attachmentUploadState";
-import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAttachmentUploadProgress } from "../../hooks/useAttachmentUploadProgress";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import {
