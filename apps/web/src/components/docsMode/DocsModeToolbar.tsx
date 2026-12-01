@@ -7,6 +7,12 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  CloudAlertIcon,
+  CloudCheckIcon,
+  CloudIcon,
+  EyeIcon,
+  MessageSquareWarningIcon,
+  StarIcon,
   ClipboardListIcon,
   CompassIcon,
   FolderOpenIcon,
@@ -23,6 +29,7 @@ import {
   NotebookTextIcon,
   PaintRollerIcon,
   PencilIcon,
+  PencilLineIcon,
   PlusIcon,
   PrinterIcon,
   Redo2Icon,
@@ -37,7 +44,7 @@ import {
   AlignLeftIcon,
   ArrowDownUpIcon,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { updateClientSettings } from "../../hooks/useSettings";
@@ -47,13 +54,18 @@ import {
   Menu,
   MenuCheckboxItem,
   MenuItem,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
-import { useDocsChromePref } from "./docsChromePrefs";
+import type { RuntimeMode } from "@t3tools/contracts";
+import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
 
 type DocsMenuEntry =
   | { readonly kind: "action"; readonly label: string; readonly action: (() => void) | undefined }
@@ -64,6 +76,15 @@ type DocsMenuEntry =
       readonly onChange: () => void;
     }
   | { readonly kind: "separator"; readonly id: string };
+
+export type DocsDocumentStatus = "working" | "needs-you" | "failed" | "saved";
+
+export type DocsEditingMode = "editing" | "suggesting" | "viewing";
+
+export function docsEditingModeFor(runtimeMode: RuntimeMode, viewing: boolean): DocsEditingMode {
+  if (viewing) return "viewing";
+  return runtimeMode === "approval-required" ? "suggesting" : "editing";
+}
 
 const action = (label: string, run: (() => void) | undefined): DocsMenuEntry => ({
   kind: "action",
@@ -92,6 +113,13 @@ export function DocsModeToolbar({
   rightPanelOpen = false,
   onShare,
   onOpenReasoning,
+  documentStatus = null,
+  documentStatusLabel,
+  pinned,
+  onTogglePinned,
+  runtimeMode,
+  onRuntimeModeChange,
+  wordCount,
 }: {
   title: ReactNode;
   setHeader?: (node: HTMLElement | null) => void;
@@ -113,6 +141,15 @@ export function DocsModeToolbar({
   rightPanelOpen?: boolean;
   onShare?: (() => void) | undefined;
   onOpenReasoning?: (() => void) | undefined;
+  /** Shown beside the title where Docs says "Saving…" / "Saved to Drive". */
+  documentStatus?: DocsDocumentStatus | null;
+  documentStatusLabel?: string;
+  pinned?: boolean;
+  onTogglePinned?: (() => void) | undefined;
+  runtimeMode?: RuntimeMode;
+  onRuntimeModeChange?: ((mode: RuntimeMode) => void) | undefined;
+  /** Counts the thread's words for Tools > Word count; called only when it opens. */
+  wordCount?: (() => { words: number; messages: number }) | undefined;
 }) {
   const gt = useGT();
   const { toggleSidebar } = useSidebar();
@@ -120,6 +157,52 @@ export function DocsModeToolbar({
   const [rulerVisible, setRulerVisible] = useDocsChromePref("ruler");
   const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
   const [menusVisible, setMenusVisible] = useDocsChromePref("menus");
+  const [readingNotesVisible, setReadingNotesVisible] = useDocsChromePref("readingNotes");
+  const [viewing, setViewing] = useDocsChromePref("viewing");
+  const [zoom, setZoom] = useDocsZoom();
+  const [wordCountOpen, setWordCountOpen] = useState<{ words: number; messages: number } | null>(
+    null,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page zoom CSS variable on <html> in step with the menu
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--docs-zoom", String(zoom / 100));
+    return () => {
+      root.style.removeProperty("--docs-zoom");
+    };
+  }, [zoom]);
+  const editingMode = docsEditingModeFor(runtimeMode ?? "full-access", viewing);
+  const setEditingMode = (next: string) => {
+    if (next === "viewing") {
+      setViewing(true);
+      return;
+    }
+    setViewing(false);
+    if (!onRuntimeModeChange) return;
+    if (next === "suggesting") onRuntimeModeChange("approval-required");
+    else if (runtimeMode === "approval-required") onRuntimeModeChange("full-access");
+  };
+  const editingModes = [
+    {
+      id: "editing",
+      icon: <PencilIcon />,
+      label: gt("Editing"),
+      detail: gt("The agent changes files directly"),
+    },
+    {
+      id: "suggesting",
+      icon: <PencilLineIcon />,
+      label: gt("Suggesting"),
+      detail: gt("The agent asks before each change"),
+    },
+    {
+      id: "viewing",
+      icon: <EyeIcon />,
+      label: gt("Viewing"),
+      detail: gt("Read only: hide the message box"),
+    },
+  ] as const;
+  const currentEditingMode = editingModes.find((mode) => mode.id === editingMode)!;
   const canGoBack = useCanNavigateHistory("back");
   const canGoForward = useCanNavigateHistory("forward");
   const settings = () => dispatchMenuAction("open-settings");
@@ -167,6 +250,12 @@ export function DocsModeToolbar({
           checked: menusVisible,
           onChange: () => setMenusVisible(!menusVisible),
         },
+        {
+          kind: "check",
+          label: gt("Show reading notes"),
+          checked: readingNotesVisible,
+          onChange: () => setReadingNotesVisible(!readingNotesVisible),
+        },
         { kind: "separator", id: "view-history" },
         action(gt("Go back"), canGoBack ? () => navigateHistory("back") : undefined),
         action(gt("Go forward"), canGoForward ? () => navigateHistory("forward") : undefined),
@@ -179,6 +268,7 @@ export function DocsModeToolbar({
       "tools",
       gt("Tools"),
       [
+        action(gt("Word count"), wordCount ? () => setWordCountOpen(wordCount()) : undefined),
         action(gt("Thread details"), onToggleThreadDetails),
         action(gt("Toggle terminal"), onToggleTerminal),
       ],
@@ -260,7 +350,40 @@ export function DocsModeToolbar({
               <path className="docs-icon-lines" d="M8 22h16v2H8zm0 5h16v2H8zm0 5h11v2H8z" />
             </svg>
             <div data-docs-title-block>
-              <div data-docs-title-line>{title}</div>
+              <div data-docs-title-line>
+                {title}
+                {onTogglePinned ? (
+                  <SharedTooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        data-docs-star
+                        aria-label={pinned ? gt("Unpin thread") : gt("Pin thread")}
+                        aria-pressed={pinned === true}
+                        onClick={onTogglePinned}
+                      >
+                        <StarIcon />
+                      </button>
+                    }
+                    label={pinned ? gt("Unpin thread") : gt("Pin thread")}
+                    side="bottom"
+                  />
+                ) : null}
+                {documentStatus ? (
+                  <span data-docs-doc-status={documentStatus} role="status">
+                    {documentStatus === "working" ? (
+                      <CloudIcon />
+                    ) : documentStatus === "needs-you" ? (
+                      <MessageSquareWarningIcon />
+                    ) : documentStatus === "failed" ? (
+                      <CloudAlertIcon />
+                    ) : (
+                      <CloudCheckIcon />
+                    )}
+                    {documentStatusLabel}
+                  </span>
+                ) : null}
+              </div>
               <nav data-docs-menus aria-label={gt("File")}>
                 {menus.map(([id, label, items]) => (
                   <Menu key={id}>
@@ -348,9 +471,23 @@ export function DocsModeToolbar({
             <PaintRollerIcon />
           </span>
           <span data-docs-divider />
-          <span data-docs-select aria-hidden="true">
-            100% <ChevronDownIcon />
-          </span>
+          <Menu>
+            <MenuTrigger data-docs-select data-docs-zoom aria-label={gt("Zoom")}>
+              {zoom}% <ChevronDownIcon />
+            </MenuTrigger>
+            <MenuPopup side="bottom" align="start" sideOffset={4}>
+              <MenuRadioGroup
+                value={String(zoom)}
+                onValueChange={(value) => setZoom(Number(value))}
+              >
+                {DOCS_ZOOM_LEVELS.map((level) => (
+                  <MenuRadioItem key={level} value={String(level)} closeOnClick>
+                    {level}%
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuPopup>
+          </Menu>
           <span data-docs-divider />
           <span data-docs-select aria-hidden="true">
             {gt("Normal text")} <ChevronDownIcon />
@@ -390,10 +527,40 @@ export function DocsModeToolbar({
             <RemoveFormattingIcon />
           </span>
           <span data-docs-toolbar-end>
-            <span data-docs-editing aria-hidden="true">
-              <PencilIcon />
-              <ChevronDownIcon />
-            </span>
+            <Menu>
+              <MenuTrigger
+                data-docs-editing={editingMode}
+                aria-label={gt("Mode: {mode}", { mode: currentEditingMode.label })}
+              >
+                {currentEditingMode.icon}
+                <span data-docs-editing-label>{currentEditingMode.label}</span>
+                <ChevronDownIcon />
+              </MenuTrigger>
+              <MenuPopup side="bottom" align="end" sideOffset={4}>
+                <MenuGroup>
+                  <MenuGroupLabel>{gt("Mode")}</MenuGroupLabel>
+                  <MenuRadioGroup value={editingMode} onValueChange={setEditingMode}>
+                    {editingModes.map((mode) => (
+                      <MenuRadioItem
+                        key={mode.id}
+                        value={mode.id}
+                        closeOnClick
+                        disabled={mode.id === "suggesting" && !onRuntimeModeChange}
+                        data-docs-editing-option={mode.id}
+                      >
+                        <span data-docs-editing-option-body>
+                          {mode.icon}
+                          <span>
+                            <span>{mode.label}</span>
+                            <small>{mode.detail}</small>
+                          </span>
+                        </span>
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </MenuGroup>
+              </MenuPopup>
+            </Menu>
             <span data-docs-divider />
             <SharedTooltipTrigger
               render={
@@ -428,6 +595,22 @@ export function DocsModeToolbar({
           label={tabsLabel}
           side="right"
         />
+        {wordCountOpen ? (
+          <div data-docs-word-count role="dialog" aria-label={gt("Word count")}>
+            <strong>{gt("Word count")}</strong>
+            <dl>
+              <dt>{gt("Words")}</dt>
+              <dd>{wordCountOpen.words.toLocaleString()}</dd>
+              <dt>{gt("Messages")}</dt>
+              <dd>{wordCountOpen.messages.toLocaleString()}</dd>
+              <dt>{gt("Approximate tokens")}</dt>
+              <dd>{Math.round(wordCountOpen.words * 1.35).toLocaleString()}</dd>
+            </dl>
+            <button type="button" onClick={() => setWordCountOpen(null)}>
+              {gt("OK")}
+            </button>
+          </div>
+        ) : null}
       </header>
       <aside
         data-docs-side-panel-rail={sidePanelVisible ? "open" : "closed"}

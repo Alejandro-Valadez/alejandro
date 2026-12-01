@@ -4,7 +4,10 @@ import {
   DocsModeToolbar,
   DocsModeVerticalRuler,
   DocsStarterChips,
+  type DocsDocumentStatus,
 } from "./docsMode/DocsModeToolbar";
+import { useDocsChromePref } from "./docsMode/docsChromePrefs";
+import { useThreadActions } from "../hooks/useThreadActions";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -936,6 +939,9 @@ export default function ChatView(props: ChatViewProps) {
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
   const docsMode =
     useClientSettings((settings) => settings.workspaceLayout === "docs") && !embedded;
+  const [docsViewing] = useDocsChromePref("viewing");
+  const [docsReadingNotesVisible] = useDocsChromePref("readingNotes");
+  const { pinThread: pinDocsThread, confirmAndUnpinThread: unpinDocsThread } = useThreadActions();
   const [surfacePickerRequest, setSurfacePickerRequest] = useState<{
     threadKey: string | null;
     request: number;
@@ -3909,6 +3915,46 @@ export default function ChatView(props: ChatViewProps) {
       }}
     />
   ) : null;
+  const docsNeedsUser = pendingApprovals.length > 0 || pendingUserInputs.length > 0;
+  const docsDocumentStatus: DocsDocumentStatus | null =
+    !docsMode || !isServerThread
+      ? null
+      : docsNeedsUser
+        ? "needs-you"
+        : isWorking
+          ? "working"
+          : visibleThreadError
+            ? "failed"
+            : activeMessageCount > 0
+              ? "saved"
+              : null;
+  const docsDocumentStatusLabel =
+    docsDocumentStatus === "needs-you"
+      ? pendingApprovals.length > 0
+        ? gt("Needs your approval")
+        : gt("Waiting for your answer")
+      : docsDocumentStatus === "working"
+        ? gt("Working…")
+        : docsDocumentStatus === "failed"
+          ? gt("Something went wrong")
+          : gt("All caught up");
+  const docsThreadPinned = activeThreadShell?.pinnedAt != null;
+  const toggleDocsThreadPinned =
+    docsMode && isServerThread && activeThreadRef && canOperateThread
+      ? () => {
+          void (docsThreadPinned ? unpinDocsThread : pinDocsThread)(activeThreadRef);
+        }
+      : undefined;
+  const countDocsWords = () => {
+    let words = 0;
+    let messages = 0;
+    for (const message of serverProjection?.messages ?? []) {
+      if (message.role !== "user" && message.role !== "assistant") continue;
+      messages += 1;
+      words += message.text.split(/\s+/).filter(Boolean).length;
+    }
+    return { words, messages };
+  };
   const insertDocsStarter = (text: string) => {
     const composer = composerRef.current;
     if (!composer) return;
@@ -4435,6 +4481,13 @@ export default function ChatView(props: ChatViewProps) {
                 ? () => composerRef.current?.openControl("composer.effort")
                 : undefined
             }
+            documentStatus={docsDocumentStatus}
+            documentStatusLabel={docsDocumentStatusLabel}
+            pinned={docsThreadPinned}
+            onTogglePinned={toggleDocsThreadPinned}
+            runtimeMode={runtimeMode}
+            onRuntimeModeChange={canOperateThread ? handleRuntimeModeChangeStable : undefined}
+            wordCount={isServerThread ? countDocsWords : undefined}
           />
         ) : null}
 
@@ -4553,8 +4606,10 @@ export default function ChatView(props: ChatViewProps) {
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
                     )
                   }
+                  docsOutlineThreadId={docsMode && isServerThread ? activeThreadKey : null}
+                  docsReadingNotes={docsMode && docsReadingNotesVisible}
                   inlineComposer={
-                    docsMode ? (
+                    docsMode && docsViewing && !docsNeedsUser ? null : docsMode ? (
                       timelineEmpty && canOperateThread ? (
                         <>
                           {composerOverlay}

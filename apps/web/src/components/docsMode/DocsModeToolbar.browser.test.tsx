@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
@@ -10,7 +10,9 @@ import {
   DocsStarterChips,
 } from "./DocsModeToolbar";
 
-afterEach(() => localStorage.clear());
+function clearStorageAfter(): Disposable {
+  return { [Symbol.dispose]: () => localStorage.clear() };
+}
 
 function DocsChrome(props: Partial<Parameters<typeof DocsModeToolbar>[0]>) {
   return (
@@ -23,6 +25,7 @@ function DocsChrome(props: Partial<Parameters<typeof DocsModeToolbar>[0]>) {
 }
 
 it("starts with the tabs panel hidden and remembers when it is shown", async () => {
+  using _storage = clearStorageAfter();
   await page.viewport(1280, 800);
   await using _app = await render(<DocsChrome />);
   const show = page.getByRole("button", { name: "Show tabs & outlines" }).last();
@@ -35,6 +38,7 @@ it("starts with the tabs panel hidden and remembers when it is shown", async () 
 });
 
 it("toggles the ruler, side panel, and menus from View", async () => {
+  using _storage = clearStorageAfter();
   await using _app = await render(<DocsChrome />);
   expect(document.querySelector("[data-docs-ruler]")).not.toBeNull();
   expect(document.querySelector("[data-docs-vertical-ruler]")).not.toBeNull();
@@ -65,6 +69,7 @@ it("toggles the ruler, side panel, and menus from View", async () => {
 });
 
 it("runs the side panel apps", async () => {
+  using _storage = clearStorageAfter();
   const onToggleThreadDetails = vi.fn();
   const onToggleTerminal = vi.fn();
   const onToggleRightPanel = vi.fn();
@@ -90,6 +95,7 @@ it("runs the side panel apps", async () => {
 });
 
 it("inserts a starter prompt", async () => {
+  using _storage = clearStorageAfter();
   const onPick = vi.fn();
   await using _app = await render(<DocsStarterChips onPick={onPick} />);
   await page.getByRole("button", { name: "Fix a bug" }).click();

@@ -1,6 +1,7 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { DocsThreadOutline } from "../docsMode/DocsThreadOutline";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -2111,6 +2112,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ) : null}
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
+        {props.docsMode && props.isActive ? <DocsThreadOutline threadKey={threadKey} /> : null}
       </li>
     );
   }
@@ -2310,6 +2312,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ) : null}
         </div>
       </ThreadHoverCardTrigger>
+      {props.docsMode && props.isActive ? <DocsThreadOutline threadKey={threadKey} /> : null}
     </li>
   );
 });
