@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { DOCS_SIDEBAR_OPEN_STORAGE_KEY } from "./docsChromePrefs";
+import { publishDocsOutline } from "./docsOutlineStore";
 import {
   DocsModeRuler,
   DocsModeToolbar,
@@ -35,6 +36,30 @@ it("starts with the tabs panel hidden and remembers when it is shown", async () 
     .element(page.getByRole("button", { name: "Hide tabs & outlines" }).last())
     .toHaveAttribute("aria-expanded", "true");
   expect(localStorage.getItem(DOCS_SIDEBAR_OPEN_STORAGE_KEY)).toBe("true");
+});
+
+it("keeps the outline available while the tabs panel is collapsed", async () => {
+  using _storage = clearStorageAfter();
+  const jump = vi.fn();
+  publishDocsOutline({
+    threadId: "thread-1",
+    entries: [{ id: "prompt-1", rowIndex: 0, title: "First substantive prompt" }],
+    jump,
+  });
+  try {
+    await using _app = await render(<DocsChrome docsOutlineThreadId="thread-1" />);
+    const floating = page.getByRole("complementary", { name: "Outline" });
+    await expect.element(floating).toHaveAttribute("data-docs-floating-outline", "open");
+    await floating.getByRole("button", { name: "First substantive prompt" }).click();
+    expect(jump).toHaveBeenCalledOnce();
+
+    await floating.getByRole("button", { name: "Hide outline" }).click();
+    await expect.element(floating).toHaveAttribute("data-docs-floating-outline", "closed");
+    await floating.getByRole("button", { name: "Show outline" }).click();
+    await expect.element(floating).toHaveAttribute("data-docs-floating-outline", "open");
+  } finally {
+    publishDocsOutline(null);
+  }
 });
 
 it("toggles the ruler, side panel, and menus from View", async () => {

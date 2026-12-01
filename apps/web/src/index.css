@@ -2883,13 +2883,15 @@ code {
 :root:has([data-docs-toolbar]) {
   --docs-chrome-height: 121px;
   --docs-ruler-height: 19px;
-  --docs-chrome: #f5f7fc;
-  --docs-toolbar: #edf1f9;
-  --docs-border: #c4c7c5;
+  --docs-chrome: #f8f9fa;
+  --docs-toolbar: #f1f3f4;
+  --docs-border: #dadce0;
   --docs-paper-width: 816px;
   --docs-paper-gutter: 20px;
   --docs-page-insets-max: 152px;
   --docs-page-insets: min(18%, var(--docs-page-insets-max));
+  --docs-page-height: 1056px;
+  --docs-page-gap: 16px;
   --docs-content-width: min(
     var(--docs-paper-width) - var(--docs-page-insets-max),
     100% - 2 * var(--docs-paper-gutter) - var(--docs-page-insets)
@@ -3469,8 +3471,13 @@ code {
   scrollbar-gutter: stable both-edges;
   padding-inline: 0;
   background:
-    linear-gradient(var(--docs-border), var(--docs-border)) center top / var(--docs-paper-fit) 1px
-      no-repeat,
+    repeating-linear-gradient(
+        to bottom,
+        #fff 0 var(--docs-page-height),
+        var(--docs-chrome) var(--docs-page-height)
+          calc(var(--docs-page-height) + var(--docs-page-gap))
+      )
+      center 1px / var(--docs-paper-fit) 100% no-repeat,
     linear-gradient(
         to right,
         var(--docs-border) 1px,
@@ -3531,6 +3538,14 @@ code {
   max-width: 100%;
   justify-content: flex-start;
   padding-inline-end: 0;
+}
+[data-docs-chat] [data-chat-composer-stop] {
+  background: #e8eaed;
+  color: #5f6368;
+  box-shadow: 0 1px 2px rgb(60 64 67 / 18%);
+}
+[data-docs-chat] [data-chat-composer-stop]:hover:enabled {
+  background: #dadce0;
 }
 [data-docs-chat] [data-testid="timeline-minimap"] {
   display: none;
@@ -3858,6 +3873,60 @@ code {
   color: #0b57d0;
 }
 
+/* Keep the active thread's outline available after the tabs sidebar is collapsed. */
+[data-docs-floating-outline] {
+  position: fixed;
+  z-index: 41;
+  top: calc(var(--docs-chrome-height) + var(--docs-ruler-height) + 12px);
+  left: 16px;
+  width: 246px;
+  overflow: hidden;
+  border: 1px solid #dadce0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 96%);
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 30%),
+    0 2px 6px 2px rgb(60 64 67 / 15%);
+  color: #3c4043;
+  font: 13px/1.35 var(--docs-font-family);
+}
+[data-docs-floating-outline="closed"] {
+  width: 36px;
+  border-radius: 50%;
+}
+[data-docs-floating-outline-header] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 3px 4px 3px 14px;
+  font-weight: 500;
+}
+[data-docs-floating-outline="closed"] [data-docs-floating-outline-header] {
+  justify-content: center;
+  padding: 2px;
+}
+[data-docs-floating-outline-toggle] {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-floating-outline-toggle]:hover {
+  background: #e9eef6;
+}
+[data-docs-floating-outline-toggle] svg {
+  width: 18px;
+  height: 18px;
+}
+[data-docs-floating-outline] [data-docs-outline] ol {
+  max-height: min(48vh, 360px);
+  margin: 0 8px 10px 18px;
+  overflow-y: auto;
+}
+
 /* Reading notes: Docs-style comments beside long replies. */
 [data-docs-chat] .messages-timeline-scroll {
   container: docs-page / inline-size;
@@ -3876,6 +3945,10 @@ code {
     0 1px 3px 1px rgb(60 64 67 / 15%);
 }
 @container docs-page (min-width: 1300px) {
+  [data-docs-chat] .messages-timeline-row-frame:has(> [data-docs-reading-note]) > .chat-content-lane {
+    width: calc((var(--docs-content-width) - 24px) / var(--docs-zoom, 1));
+    translate: -12px 0;
+  }
   [data-docs-reading-note] {
     position: absolute;
     top: 30px;

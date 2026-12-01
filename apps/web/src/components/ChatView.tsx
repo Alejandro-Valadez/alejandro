@@ -4488,6 +4488,7 @@ export default function ChatView(props: ChatViewProps) {
             runtimeMode={runtimeMode}
             onRuntimeModeChange={canOperateThread ? handleRuntimeModeChangeStable : undefined}
             wordCount={isServerThread ? countDocsWords : undefined}
+            docsOutlineThreadId={docsMode && isServerThread ? activeThreadKey : null}
           />
         ) : null}
 
