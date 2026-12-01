@@ -34,6 +34,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { DOCS_SIDEBAR_OPEN_STORAGE_KEY } from "./docsMode/docsChromePrefs";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -427,6 +428,8 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
+  // Docs mode keeps its own sidebar state and starts with the tabs panel hidden, like a fresh doc.
+  const docsMode = useClientSettings((settings) => settings.workspaceLayout === "docs");
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
@@ -476,9 +479,11 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
+        key={docsMode ? "docs" : "standard"}
         className="h-dvh! min-h-0!"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        storageKey="chat_thread_sidebar_open"
+        defaultOpen={!docsMode}
+        storageKey={docsMode ? DOCS_SIDEBAR_OPEN_STORAGE_KEY : "chat_thread_sidebar_open"}
         style={sidebarProviderStyle}
       >
         {showSidebar ? (

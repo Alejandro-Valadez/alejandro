@@ -3231,26 +3231,45 @@ code {
   border-bottom: 1px solid var(--docs-border);
   background: var(--docs-chrome);
 }
+/* The page strip (shaded margins) and the typing area share the chat page's geometry. */
+[data-docs-ruler-page],
 [data-docs-ruler-scale] {
-  position: relative;
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  translate: -50%;
+}
+[data-docs-ruler-page] {
+  width: min(var(--docs-paper-width), 100% - 2 * var(--docs-paper-gutter));
+  background: #e3e6ea;
+}
+[data-docs-ruler-scale] {
   width: var(--docs-content-width);
-  height: 100%;
-  margin-inline: auto;
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
+  clip-path: inset(0 -6px);
   color: #444746;
   font-size: 10px;
-  background: repeating-linear-gradient(90deg, #8e918f 0 1px, transparent 1px 12px) left bottom /
-    100% 7px no-repeat;
+  line-height: 1;
+  background:
+    repeating-linear-gradient(90deg, #80868b 0 1px, transparent 1px 48px) left bottom / 100% 7px
+      no-repeat,
+    repeating-linear-gradient(90deg, #9aa0a6 0 1px, transparent 1px 12px) left bottom / 100% 4px
+      no-repeat,
+    #fff;
 }
+[data-docs-ruler-scale] > span {
+  position: absolute;
+  top: 2px;
+  left: calc(var(--docs-ruler-inch) * 96px);
+  translate: -50%;
+}
+/* Left indent and right margin markers. */
 [data-docs-ruler-scale]::before,
 [data-docs-ruler-scale]::after {
   position: absolute;
-  bottom: 0;
+  top: 6px;
   content: "";
-  border: 6px solid transparent;
-  border-top-color: #4285f4;
+  border: 5px solid transparent;
+  border-top: 7px solid #4285f4;
   border-bottom: 0;
   translate: -50%;
 }
@@ -3260,6 +3279,45 @@ code {
 [data-docs-ruler-scale]::after {
   left: 100%;
 }
+[data-docs-ruler-first-line] {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 10px;
+  height: 3px;
+  translate: -50%;
+  background: #4285f4;
+}
+
+[data-docs-vertical-ruler] {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  left: 0;
+  width: 16px;
+  overflow: hidden;
+  pointer-events: none;
+  border-inline-end: 1px solid var(--docs-border);
+  color: #5f6368;
+  font-size: 10px;
+  line-height: 1;
+  background:
+    linear-gradient(#e3e6ea, #e3e6ea) left top / 100% 96px no-repeat,
+    repeating-linear-gradient(180deg, #80868b 0 1px, transparent 1px 48px) right 0 top 96px / 7px
+      100% no-repeat,
+    repeating-linear-gradient(180deg, #9aa0a6 0 1px, transparent 1px 12px) right 0 top 96px / 4px
+      100% no-repeat,
+    var(--docs-chrome);
+}
+[data-docs-vertical-ruler] > span {
+  position: absolute;
+  left: 2px;
+  top: calc(96px + var(--docs-ruler-inch) * 96px);
+  translate: 0 -50%;
+  rotate: -90deg;
+}
+
+/* "Show tabs & outlines": floats on the canvas while the tabs panel is hidden, as in Docs. */
 [data-docs-sidebar-toggle] {
   position: absolute;
   left: 32px;
@@ -3268,17 +3326,174 @@ code {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 5px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-sidebar-toggle][aria-expanded="false"] {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 30%),
+    0 1px 3px 1px rgb(60 64 67 / 15%);
 }
 [data-docs-sidebar-toggle]:hover {
   background: #e7ebf0;
 }
-[data-docs-sidebar-toggle][aria-expanded="false"] svg {
-  transform: rotate(180deg);
-}
 [data-docs-sidebar-toggle] svg {
   width: 19px;
   height: 19px;
+}
+:root:has([data-docs-ruler]) [data-docs-sidebar-toggle] {
+  left: 40px;
+}
+
+/* Menus hidden (the ^ button): only the format bar stays, like Docs' compact mode. */
+:root:has([data-docs-toolbar][data-docs-menus-hidden]) {
+  --docs-chrome-height: 58px;
+}
+[data-docs-toolbar][data-docs-menus-hidden] {
+  padding-top: 8px;
+}
+[data-docs-toolbar][data-docs-menus-hidden] [data-docs-format-bar] {
+  margin-top: 0;
+}
+:root.wco [data-docs-toolbar][data-docs-menus-hidden] [data-docs-format-bar] {
+  margin-inline-start: max(0px, calc(env(titlebar-area-x, 0px) - 16px));
+  margin-inline-end: max(0px, calc(var(--workspace-native-controls-inset) - 16px));
+}
+[data-docs-format-bar].drag-region > * {
+  -webkit-app-region: no-drag;
+}
+[data-docs-editing] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.55;
+}
+[data-docs-menus-toggle][aria-pressed="true"] {
+  background: #d3e3fd;
+}
+
+/* Google-style side panel on the right edge. */
+:root:has([data-docs-side-panel-rail="open"]) {
+  --docs-side-panel-width: 56px;
+}
+:root:has([data-docs-toolbar]) [data-slot="sidebar-wrapper"] {
+  padding-inline-end: var(--docs-side-panel-width, 0px);
+}
+[data-docs-side-panel-rail] {
+  position: fixed;
+  z-index: 39;
+  right: 0;
+  bottom: 0;
+  top: var(--docs-chrome-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--docs-side-panel-width, 0px);
+  padding: 14px 0 12px;
+  background: var(--docs-chrome);
+  font-family: var(--docs-font-family);
+}
+[data-docs-side-apps] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+[data-docs-side-app],
+[data-docs-side-panel-toggle] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+[data-docs-side-app] svg {
+  width: 20px;
+  height: 20px;
+}
+[data-docs-side-app]:hover:enabled,
+[data-docs-side-panel-toggle]:hover {
+  background: #e7ebf0;
+}
+[data-docs-side-app][aria-pressed="true"] {
+  background: #d3e3fd;
+}
+[data-docs-side-app]:disabled {
+  opacity: 0.4;
+}
+[data-docs-side-app="details"] {
+  color: #1a73e8;
+}
+[data-docs-side-app="terminal"] {
+  color: #e8a600;
+}
+[data-docs-side-app="files"] {
+  color: #1e8e3e;
+}
+[data-docs-side-app="search"] {
+  color: #d93025;
+}
+[data-docs-side-app="settings"] {
+  color: #1967d2;
+}
+[data-docs-side-app="add"] {
+  color: #444746;
+}
+[data-docs-side-divider] {
+  width: 20px;
+  height: 1px;
+  background: #dadce0;
+}
+[data-docs-side-panel-toggle] {
+  margin-top: auto;
+  width: 32px;
+  height: 32px;
+  color: #444746;
+}
+[data-docs-side-panel-toggle] svg {
+  width: 18px;
+  height: 18px;
+}
+[data-docs-side-panel-rail="closed"] {
+  top: auto;
+  width: 40px;
+  padding: 0 0 12px;
+  background: transparent;
+}
+[data-docs-side-panel-rail="closed"] [data-docs-side-panel-toggle] {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 30%),
+    0 1px 3px 1px rgb(60 64 67 / 15%);
+}
+
+/* Starter chips under a blank page's cursor (Docs' Templates / Meeting notes row). */
+[data-docs-starters] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: var(--docs-content-width);
+  margin: 6px auto 0;
+}
+[data-docs-starter] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f1f3f4;
+  color: #1f1f1f;
+  font: 14px var(--docs-font-family);
+}
+[data-docs-starter]:hover {
+  background: #e3e6ea;
+}
+[data-docs-starter] svg {
+  width: 16px;
+  height: 16px;
+  color: #444746;
 }
 
 [data-chat-canvas][data-docs-chat] {
@@ -3405,6 +3620,8 @@ code {
   }
   [data-docs-share],
   [data-docs-ruler],
+  [data-docs-vertical-ruler],
+  [data-docs-side-panel-rail],
   [data-docs-sidebar-toggle],
   [data-docs-format-bar] > [data-docs-decoration],
   [data-docs-format-bar] > [data-docs-select] {
@@ -3413,11 +3630,16 @@ code {
   [data-docs-chat] .messages-timeline-scroll > div {
     padding-top: 11px;
   }
+  :root:has([data-docs-toolbar]) {
+    --docs-side-panel-width: 0px;
+  }
 }
 
 @media print {
   [data-docs-toolbar],
   [data-docs-ruler],
+  [data-docs-vertical-ruler],
+  [data-docs-side-panel-rail],
   :root:has([data-docs-toolbar]) [data-app-sidebar] {
     display: none;
   }
@@ -3497,4 +3719,8 @@ code {
   [data-docs-sidebar-header] {
     padding: 0 8px 6px;
   }
+}
+
+:root:has([data-docs-toolbar]):not(:has([data-docs-ruler])) {
+  --docs-ruler-height: 0px;
 }
