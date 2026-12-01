@@ -3522,7 +3522,9 @@ code {
   padding-top: 37px;
 }
 [data-docs-chat] .messages-timeline-scroll :is(.chat-content-lane, .chat-composer-lane) {
-  width: var(--docs-content-width);
+  /* The View zoom scales the text; dividing the width keeps the lane on the page. */
+  zoom: var(--docs-zoom, 1);
+  width: calc(var(--docs-content-width) / var(--docs-zoom, 1));
   margin-inline: auto;
   padding-inline: 0;
 }
@@ -3723,4 +3725,272 @@ code {
 
 :root:has([data-docs-toolbar]):not(:has([data-docs-ruler])) {
   --docs-ruler-height: 0px;
+}
+
+/* Saved / working status beside the title, where Docs shows its cloud. */
+[data-docs-star],
+[data-docs-doc-status] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+[data-docs-star] {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-star]:hover {
+  background: #e7ebf0;
+}
+[data-docs-star] svg {
+  width: 17px;
+  height: 17px;
+}
+[data-docs-star][aria-pressed="true"] svg {
+  fill: #fbbc04;
+  color: #e8a600;
+}
+[data-docs-doc-status] {
+  gap: 6px;
+  min-width: 0;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  color: #444746;
+  font-size: 13px;
+  white-space: nowrap;
+}
+[data-docs-doc-status] svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+[data-docs-doc-status="working"] {
+  color: #0b57d0;
+}
+[data-docs-doc-status="needs-you"] {
+  background: #fce8b2;
+  color: #704000;
+}
+[data-docs-doc-status="failed"] {
+  color: #b3261e;
+}
+
+/* Editing / Suggesting / Viewing, the pencil menu at the end of the toolbar. */
+[data-docs-editing] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  color: #1f1f1f;
+  font: 14px var(--docs-font-family);
+}
+[data-docs-editing]:hover,
+[data-docs-editing][data-popup-open] {
+  background: #dfe3e7;
+}
+[data-docs-editing="suggesting"] {
+  color: #146c2e;
+}
+[data-docs-editing="viewing"] {
+  color: #444746;
+}
+[data-docs-editing] svg {
+  width: 16px;
+  height: 16px;
+}
+[data-docs-editing-option-body] {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-block: 2px;
+}
+[data-docs-editing-option-body] > svg {
+  margin-top: 2px;
+}
+[data-docs-editing-option-body] small {
+  display: block;
+  color: #5f6368;
+  font-size: 12px;
+}
+[data-docs-zoom] {
+  opacity: 1;
+  min-width: 64px;
+  height: 28px;
+  border-radius: 4px;
+}
+[data-docs-zoom]:hover,
+[data-docs-zoom][data-popup-open] {
+  background: #dfe3e7;
+}
+
+/* Tools > Word count. */
+[data-docs-word-count] {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50%;
+  width: 280px;
+  padding: 20px 24px 16px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f1f1f;
+  box-shadow:
+    0 4px 8px 3px rgb(60 64 67 / 15%),
+    0 1px 3px rgb(60 64 67 / 30%);
+}
+[data-docs-word-count] strong {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 400;
+}
+[data-docs-word-count] dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+[data-docs-word-count] dd {
+  margin: 0;
+  text-align: end;
+}
+[data-docs-word-count] button {
+  display: block;
+  margin-inline-start: auto;
+  padding: 7px 22px;
+  border-radius: 999px;
+  background: #0b57d0;
+  color: #fff;
+}
+
+/* Outline under the open tab: Docs' heading list. */
+[data-docs-outline] ol {
+  display: grid;
+  gap: 1px;
+  margin: 2px 6px 8px 26px;
+  padding: 0 0 0 8px;
+  border-inline-start: 1px solid #c4c7c5;
+  list-style: none;
+}
+[data-docs-outline] button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #444746;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-docs-outline] button:hover {
+  background: #e9eef6;
+  color: #0b57d0;
+}
+
+/* Reading notes: Docs-style comments beside long replies. */
+[data-docs-chat] .messages-timeline-scroll {
+  container: docs-page / inline-size;
+}
+[data-docs-reading-note] {
+  position: relative;
+  width: var(--docs-content-width);
+  margin: 6px auto 14px;
+  padding: 10px 12px 12px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 13px/1.45 var(--docs-font-family);
+  box-shadow:
+    0 1px 2px rgb(60 64 67 / 30%),
+    0 1px 3px 1px rgb(60 64 67 / 15%);
+}
+@container docs-page (min-width: 1300px) {
+  [data-docs-reading-note] {
+    position: absolute;
+    top: 30px;
+    left: calc(50% + min(var(--docs-paper-width), 100% - 2 * var(--docs-paper-gutter)) / 2 + 14px);
+    width: min(260px, (100% - min(var(--docs-paper-width), 100%)) / 2 - 28px);
+    margin: 0;
+  }
+}
+[data-docs-reading-note] header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+[data-docs-note-avatar] {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+[data-docs-note-byline] {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+[data-docs-note-byline] small {
+  color: #5f6368;
+  font-size: 11.5px;
+}
+[data-docs-note-resolve] {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #0b57d0;
+}
+[data-docs-note-resolve]:hover {
+  background: #e9eef6;
+}
+[data-docs-note-resolve] svg {
+  width: 17px;
+  height: 17px;
+}
+[data-docs-reading-note] ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-docs-reading-note] li b {
+  font-weight: 600;
+}
+[data-docs-note-kind="next"] b {
+  color: #0b57d0;
+}
+[data-docs-note-kind="done"] b {
+  color: #146c2e;
+}
+@media (max-width: 767px), print {
+  [data-docs-doc-status] {
+    font-size: 0;
+    padding: 0;
+  }
+  [data-docs-editing-label] {
+    display: none;
+  }
+}
+@media print {
+  [data-docs-reading-note] {
+    display: none;
+  }
 }
