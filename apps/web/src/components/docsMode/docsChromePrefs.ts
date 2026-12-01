@@ -8,6 +8,7 @@ export const DOCS_SIDEBAR_OPEN_STORAGE_KEY = "docs_thread_sidebar_open";
 const DOCS_CHROME_DEFAULTS = {
   ruler: true,
   sidePanel: true,
+  outline: true,
   menus: true,
   readingNotes: true,
   viewing: false,

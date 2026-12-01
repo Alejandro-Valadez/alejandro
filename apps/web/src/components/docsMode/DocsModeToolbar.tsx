@@ -66,6 +66,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
 import type { RuntimeMode } from "@t3tools/contracts";
 import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
+import { DocsFloatingOutline } from "./DocsThreadOutline";
 
 type DocsMenuEntry =
   | { readonly kind: "action"; readonly label: string; readonly action: (() => void) | undefined }
@@ -120,6 +121,7 @@ export function DocsModeToolbar({
   runtimeMode,
   onRuntimeModeChange,
   wordCount,
+  docsOutlineThreadId,
 }: {
   title: ReactNode;
   setHeader?: (node: HTMLElement | null) => void;
@@ -150,12 +152,15 @@ export function DocsModeToolbar({
   onRuntimeModeChange?: ((mode: RuntimeMode) => void) | undefined;
   /** Counts the thread's words for Tools > Word count; called only when it opens. */
   wordCount?: (() => { words: number; messages: number }) | undefined;
+  /** The active thread whose outline remains available when the tabs sidebar is hidden. */
+  docsOutlineThreadId?: string | null;
 }) {
   const gt = useGT();
   const { toggleSidebar } = useSidebar();
   const sidebarVisible = useSidebarVisibility();
   const [rulerVisible, setRulerVisible] = useDocsChromePref("ruler");
   const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
+  const [outlineVisible, setOutlineVisible] = useDocsChromePref("outline");
   const [menusVisible, setMenusVisible] = useDocsChromePref("menus");
   const [readingNotesVisible, setReadingNotesVisible] = useDocsChromePref("readingNotes");
   const [viewing, setViewing] = useDocsChromePref("viewing");
@@ -237,6 +242,12 @@ export function DocsModeToolbar({
           label: gt("Show ruler"),
           checked: rulerVisible,
           onChange: () => setRulerVisible(!rulerVisible),
+        },
+        {
+          kind: "check",
+          label: gt("Show outline"),
+          checked: outlineVisible,
+          onChange: () => setOutlineVisible(!outlineVisible),
         },
         {
           kind: "check",
@@ -690,6 +701,10 @@ export function DocsModeToolbar({
           />
         )}
       </aside>
+      <DocsFloatingOutline
+        threadKey={docsOutlineThreadId}
+        tabsSidebarVisible={sidebarVisible}
+      />
     </>,
     document.body,
   );
