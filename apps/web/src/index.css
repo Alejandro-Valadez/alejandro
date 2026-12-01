@@ -3833,6 +3833,7 @@ code {
 /* Outline under the open tab: Docs' heading list. */
 [data-docs-outline] ol {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   margin: 2px 6px 8px 26px;
   padding: 0 0 0 8px;
