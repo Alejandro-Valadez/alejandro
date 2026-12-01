@@ -1,0 +1,97 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+import { render } from "../../../test/render";
+import { SidebarProvider } from "../ui/sidebar";
+import { DOCS_SIDEBAR_OPEN_STORAGE_KEY } from "./docsChromePrefs";
+import {
+  DocsModeRuler,
+  DocsModeToolbar,
+  DocsModeVerticalRuler,
+  DocsStarterChips,
+} from "./DocsModeToolbar";
+
+afterEach(() => localStorage.clear());
+
+function DocsChrome(props: Partial<Parameters<typeof DocsModeToolbar>[0]>) {
+  return (
+    <SidebarProvider defaultOpen={false} storageKey={DOCS_SIDEBAR_OPEN_STORAGE_KEY}>
+      <DocsModeToolbar title="Doc" {...props} />
+      <DocsModeRuler />
+      <DocsModeVerticalRuler />
+    </SidebarProvider>
+  );
+}
+
+it("starts with the tabs panel hidden and remembers when it is shown", async () => {
+  await page.viewport(1280, 800);
+  await using _app = await render(<DocsChrome />);
+  const show = page.getByRole("button", { name: "Show tabs & outlines" }).last();
+  await expect.element(show).toHaveAttribute("aria-expanded", "false");
+  await show.click();
+  await expect
+    .element(page.getByRole("button", { name: "Hide tabs & outlines" }).last())
+    .toHaveAttribute("aria-expanded", "true");
+  expect(localStorage.getItem(DOCS_SIDEBAR_OPEN_STORAGE_KEY)).toBe("true");
+});
+
+it("toggles the ruler, side panel, and menus from View", async () => {
+  await using _app = await render(<DocsChrome />);
+  expect(document.querySelector("[data-docs-ruler]")).not.toBeNull();
+  expect(document.querySelector("[data-docs-vertical-ruler]")).not.toBeNull();
+
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show ruler" }).click();
+  await vi.waitFor(() => expect(document.querySelector("[data-docs-ruler]")).toBeNull());
+  expect(document.querySelector("[data-docs-vertical-ruler]")).toBeNull();
+
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show side panel" }).click();
+  await vi.waitFor(() =>
+    expect(
+      document
+        .querySelector("[data-docs-side-panel-rail]")
+        ?.getAttribute("data-docs-side-panel-rail"),
+    ).toBe("closed"),
+  );
+  await page.getByRole("button", { name: "Show side panel" }).click();
+  await expect.element(page.getByRole("button", { name: "Hide side panel" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide the menus" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "View", exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Show the menus" }).click();
+  await expect.element(page.getByRole("button", { name: "View", exact: true })).toBeVisible();
+});
+
+it("runs the side panel apps", async () => {
+  const onToggleThreadDetails = vi.fn();
+  const onToggleTerminal = vi.fn();
+  const onToggleRightPanel = vi.fn();
+  await using _app = await render(
+    <DocsChrome
+      onToggleThreadDetails={onToggleThreadDetails}
+      onToggleTerminal={onToggleTerminal}
+      onToggleRightPanel={onToggleRightPanel}
+      terminalOpen
+    />,
+  );
+  const rail = page.getByRole("complementary", { name: "Side panel" });
+  await rail.getByRole("button", { name: "Thread details" }).click();
+  await rail.getByRole("button", { name: "Toggle terminal" }).click();
+  await rail.getByRole("button", { name: "Toggle right panel" }).click();
+  expect(onToggleThreadDetails).toHaveBeenCalledOnce();
+  expect(onToggleTerminal).toHaveBeenCalledOnce();
+  expect(onToggleRightPanel).toHaveBeenCalledOnce();
+  await expect
+    .element(rail.getByRole("button", { name: "Toggle terminal" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(rail.getByRole("button", { name: "Open a surface" })).toBeDisabled();
+});
+
+it("inserts a starter prompt", async () => {
+  const onPick = vi.fn();
+  await using _app = await render(<DocsStarterChips onPick={onPick} />);
+  await page.getByRole("button", { name: "Fix a bug" }).click();
+  expect(onPick).toHaveBeenCalledWith("Find and fix the bug where ");
+});

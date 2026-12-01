@@ -1,11 +1,12 @@
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
 import "~/index.css";
 
 import { render } from "../../test/render";
 import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "./ui/sidebar";
-import { __setClientSettingsForTests } from "../hooks/useSettings";
+import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 
 vi.mock(import("../state/server"), async (original) => {
   const actual = await original();
@@ -25,6 +26,9 @@ describe("sidebar toggle shortcut", () => {
   it("leaves the key to a focused terminal when its rule excludes terminalFocus", async () => {
     await page.viewport(1280, 800);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const previousSettings = getClientSettings();
+    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previousSettings) };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workspaceLayout: "standard" });
     await using screen = await render(
       <AppSidebarLayout>
         <div data-terminal-owner="drawer">
@@ -42,6 +46,26 @@ describe("sidebar toggle shortcut", () => {
     await userEvent.click(screen.getByRole("button", { name: "Outside" }));
     await userEvent.keyboard("{Control>}b{/Control}");
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
+  });
+
+  it("starts Docs with the tabs panel hidden and opens it from the shortcut", async () => {
+    await page.viewport(1280, 800);
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const previousSettings = getClientSettings();
+    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previousSettings) };
+    using _storage = { [Symbol.dispose]: () => localStorage.clear() };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workspaceLayout: "docs" });
+    await using screen = await render(
+      <AppSidebarLayout>
+        <button type="button">Page</button>
+      </AppSidebarLayout>,
+    );
+    const wrapper = screen.container.querySelector('[data-slot="sidebar-wrapper"]')!;
+    expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed");
+
+    await userEvent.click(screen.getByRole("button", { name: "Page" }));
+    await userEvent.keyboard("{Control>}b{/Control}");
+    await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded"));
   });
 
   it("aligns the sidebar toggle icon with the sidebar icon column on Linux", async () => {

@@ -2,8 +2,14 @@ import { useGT } from "gt-react";
 import {
   ArrowLeftIcon,
   BoldIcon,
+  BugIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ChevronUpIcon,
+  ClipboardListIcon,
+  CompassIcon,
+  FolderOpenIcon,
   ImageIcon,
   IndentDecreaseIcon,
   IndentIncreaseIcon,
@@ -14,26 +20,56 @@ import {
   ListOrderedIcon,
   LockKeyholeIcon,
   MenuIcon,
+  NotebookTextIcon,
   PaintRollerIcon,
   PencilIcon,
+  PlusIcon,
   PrinterIcon,
   Redo2Icon,
   RemoveFormattingIcon,
+  ScanSearchIcon,
   SearchIcon,
+  SettingsIcon,
   SpellCheckIcon,
+  SquareTerminalIcon,
   UnderlineIcon,
   Undo2Icon,
   AlignLeftIcon,
   ArrowDownUpIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { updateClientSettings } from "../../hooks/useSettings";
 import { navigateHistory, useCanNavigateHistory } from "../../navigationHistory";
 import { dispatchMenuAction } from "../../shortcuts/dispatcher";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
+import { useDocsChromePref } from "./docsChromePrefs";
+
+type DocsMenuEntry =
+  | { readonly kind: "action"; readonly label: string; readonly action: (() => void) | undefined }
+  | {
+      readonly kind: "check";
+      readonly label: string;
+      readonly checked: boolean;
+      readonly onChange: () => void;
+    }
+  | { readonly kind: "separator"; readonly id: string };
+
+const action = (label: string, run: (() => void) | undefined): DocsMenuEntry => ({
+  kind: "action",
+  label,
+  action: run,
+});
 
 export function DocsModeToolbar({
   title,
@@ -50,6 +86,10 @@ export function DocsModeToolbar({
   panelControls,
   onToggleThreadDetails,
   onToggleTerminal,
+  onToggleRightPanel,
+  threadPanelOpen = false,
+  terminalOpen = false,
+  rightPanelOpen = false,
   onShare,
   onOpenReasoning,
 }: {
@@ -67,231 +107,490 @@ export function DocsModeToolbar({
   panelControls?: ReactNode;
   onToggleThreadDetails?: () => void;
   onToggleTerminal?: (() => void) | undefined;
+  onToggleRightPanel?: (() => void) | undefined;
+  threadPanelOpen?: boolean;
+  terminalOpen?: boolean;
+  rightPanelOpen?: boolean;
   onShare?: (() => void) | undefined;
   onOpenReasoning?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const { toggleSidebar } = useSidebar();
   const sidebarVisible = useSidebarVisibility();
+  const [rulerVisible, setRulerVisible] = useDocsChromePref("ruler");
+  const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
+  const [menusVisible, setMenusVisible] = useDocsChromePref("menus");
   const canGoBack = useCanNavigateHistory("back");
   const canGoForward = useCanNavigateHistory("forward");
   const settings = () => dispatchMenuAction("open-settings");
   const search = () => openCommandPalette({ query: "" });
-  const menus = [
+  const tabsLabel = sidebarVisible ? gt("Hide tabs & outlines") : gt("Show tabs & outlines");
+  const menusLabel = menusVisible ? gt("Hide the menus") : gt("Show the menus");
+  const menus: ReadonlyArray<readonly [string, string, ReadonlyArray<DocsMenuEntry>]> = [
     [
       "file",
       gt("File"),
       [
-        [gt("New thread"), onNewThread],
-        ...(onAddProject ? ([[gt("Add project"), onAddProject]] as const) : []),
-        [gt("Attach files"), onAttachFiles],
-        [gt("Share"), onShare],
-        [gt("Print"), () => window.print()],
+        action(gt("New thread"), onNewThread),
+        ...(onAddProject ? [action(gt("Add project"), onAddProject)] : []),
+        action(gt("Attach files"), onAttachFiles),
+        action(gt("Share"), onShare),
+        action(gt("Print"), () => window.print()),
       ],
     ],
-    [
-      "edit",
-      gt("Edit"),
-      [
-        [gt("Search"), search],
-        [gt("Find in thread"), onFind],
-      ],
-    ],
+    ["edit", gt("Edit"), [action(gt("Search"), search), action(gt("Find in thread"), onFind)]],
     [
       "view",
       gt("View"),
       [
-        [gt("Toggle main sidebar"), toggleSidebar],
-        [gt("Go back"), canGoBack ? () => navigateHistory("back") : undefined],
-        [gt("Go forward"), canGoForward ? () => navigateHistory("forward") : undefined],
-        [gt("Open a surface"), onOpenSurfacePicker],
+        {
+          kind: "check",
+          label: gt("Show tabs & outlines"),
+          checked: sidebarVisible,
+          onChange: toggleSidebar,
+        },
+        {
+          kind: "check",
+          label: gt("Show ruler"),
+          checked: rulerVisible,
+          onChange: () => setRulerVisible(!rulerVisible),
+        },
+        {
+          kind: "check",
+          label: gt("Show side panel"),
+          checked: sidePanelVisible,
+          onChange: () => setSidePanelVisible(!sidePanelVisible),
+        },
+        {
+          kind: "check",
+          label: gt("Show the menus"),
+          checked: menusVisible,
+          onChange: () => setMenusVisible(!menusVisible),
+        },
+        { kind: "separator", id: "view-history" },
+        action(gt("Go back"), canGoBack ? () => navigateHistory("back") : undefined),
+        action(gt("Go forward"), canGoForward ? () => navigateHistory("forward") : undefined),
+        action(gt("Open a surface"), onOpenSurfacePicker),
       ],
     ],
-    ["insert", gt("Insert"), [[gt("Attach files"), onAttachFiles]]],
-    ["format", gt("Format"), [[gt("Reasoning effort"), onOpenReasoning]]],
+    ["insert", gt("Insert"), [action(gt("Attach files"), onAttachFiles)]],
+    ["format", gt("Format"), [action(gt("Reasoning effort"), onOpenReasoning)]],
     [
       "tools",
       gt("Tools"),
       [
-        [gt("Thread details"), onToggleThreadDetails],
-        [gt("Toggle terminal"), onToggleTerminal],
+        action(gt("Thread details"), onToggleThreadDetails),
+        action(gt("Toggle terminal"), onToggleTerminal),
       ],
     ],
-    ["extensions", gt("Extensions"), [[gt("Open a surface"), onOpenSurfacePicker]]],
+    ["extensions", gt("Extensions"), [action(gt("Open a surface"), onOpenSurfacePicker)]],
     [
       "help",
       gt("Help"),
       [
-        [gt("Settings"), settings],
-        [
-          gt("Turn off Docs mode"),
-          () => void updateClientSettings({ workspaceLayout: "standard" }),
-        ],
+        action(gt("Settings"), settings),
+        action(gt("Turn off Docs mode"), () => {
+          void updateClientSettings({ workspaceLayout: "standard" });
+        }),
       ],
     ],
-  ] as const;
+  ];
+
+  const sideApps: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly icon: ReactNode;
+    readonly pressed: boolean;
+    readonly run: (() => void) | undefined;
+  }> = [
+    {
+      id: "details",
+      label: gt("Thread details"),
+      icon: <NotebookTextIcon />,
+      pressed: threadPanelOpen,
+      run: onToggleThreadDetails,
+    },
+    {
+      id: "terminal",
+      label: gt("Toggle terminal"),
+      icon: <SquareTerminalIcon />,
+      pressed: terminalOpen,
+      run: onToggleTerminal,
+    },
+    {
+      id: "files",
+      label: gt("Toggle right panel"),
+      icon: <FolderOpenIcon />,
+      pressed: rightPanelOpen,
+      run: onToggleRightPanel,
+    },
+    { id: "search", label: gt("Search"), icon: <SearchIcon />, pressed: false, run: search },
+    {
+      id: "settings",
+      label: gt("Settings"),
+      icon: <SettingsIcon />,
+      pressed: false,
+      run: settings,
+    },
+  ];
 
   return createPortal(
-    <header data-docs-toolbar ref={setHeader} inert={inert}>
-      <div data-docs-title-row className="drag-region">
-        <svg data-docs-icon viewBox="0 0 32 40" aria-hidden="true">
-          <defs>
-            <linearGradient id="docs-paper-gradient" x2="0" y2="1">
-              <stop className="docs-icon-page-top" />
-              <stop offset="1" className="docs-icon-page-bottom" />
-            </linearGradient>
-          </defs>
-          <path
-            fill="url(#docs-paper-gradient)"
-            d="M16 0H4C1.8 0 0 1.8 0 4v32c0 2.2 1.8 4 4 4h24c2.2 0 4-1.8 4-4V15z"
-          />
-          <path className="docs-icon-fold" d="M16 0v11a4 4 0 0 0 4 4h12z" />
-          <path className="docs-icon-lines" d="M8 22h16v2H8zm0 5h16v2H8zm0 5h11v2H8z" />
-        </svg>
-        <div data-docs-title-block>
-          <div data-docs-title-line>{title}</div>
-          <nav data-docs-menus aria-label={gt("File")}>
-            {menus.map(([id, label, items]) => (
-              <Menu key={id}>
-                <MenuTrigger data-docs-menu-trigger={id}>{label}</MenuTrigger>
-                <MenuPopup side="bottom" align="start" sideOffset={1}>
-                  {items.map(([item, action]) => (
-                    <MenuItem key={item} onClick={action} disabled={!action}>
-                      {item}
-                    </MenuItem>
-                  ))}
-                </MenuPopup>
-              </Menu>
-            ))}
-          </nav>
-        </div>
-        <div data-docs-title-actions>
+    <>
+      <header
+        data-docs-toolbar
+        data-docs-menus-hidden={menusVisible ? undefined : "true"}
+        data-docs-side-panel={sidePanelVisible ? "open" : "closed"}
+        ref={setHeader}
+        inert={inert}
+      >
+        {menusVisible ? (
+          <div data-docs-title-row className="drag-region">
+            <svg data-docs-icon viewBox="0 0 32 40" aria-hidden="true">
+              <defs>
+                <linearGradient id="docs-paper-gradient" x2="0" y2="1">
+                  <stop className="docs-icon-page-top" />
+                  <stop offset="1" className="docs-icon-page-bottom" />
+                </linearGradient>
+              </defs>
+              <path
+                fill="url(#docs-paper-gradient)"
+                d="M16 0H4C1.8 0 0 1.8 0 4v32c0 2.2 1.8 4 4 4h24c2.2 0 4-1.8 4-4V15z"
+              />
+              <path className="docs-icon-fold" d="M16 0v11a4 4 0 0 0 4 4h12z" />
+              <path className="docs-icon-lines" d="M8 22h16v2H8zm0 5h16v2H8zm0 5h11v2H8z" />
+            </svg>
+            <div data-docs-title-block>
+              <div data-docs-title-line>{title}</div>
+              <nav data-docs-menus aria-label={gt("File")}>
+                {menus.map(([id, label, items]) => (
+                  <Menu key={id}>
+                    <MenuTrigger data-docs-menu-trigger={id}>{label}</MenuTrigger>
+                    <MenuPopup side="bottom" align="start" sideOffset={1}>
+                      {items.map((item) =>
+                        item.kind === "separator" ? (
+                          <MenuSeparator key={item.id} />
+                        ) : item.kind === "check" ? (
+                          <MenuCheckboxItem
+                            key={item.label}
+                            checked={item.checked}
+                            onCheckedChange={item.onChange}
+                            closeOnClick
+                            data-docs-view-toggle
+                          >
+                            {item.label}
+                          </MenuCheckboxItem>
+                        ) : (
+                          <MenuItem key={item.label} onClick={item.action} disabled={!item.action}>
+                            {item.label}
+                          </MenuItem>
+                        ),
+                      )}
+                    </MenuPopup>
+                  </Menu>
+                ))}
+              </nav>
+            </div>
+            <div data-docs-title-actions>
+              <button
+                type="button"
+                data-docs-tool
+                data-docs-mobile-sidebar
+                aria-label={tabsLabel}
+                aria-expanded={sidebarVisible}
+                onClick={toggleSidebar}
+              >
+                <MenuIcon />
+              </button>
+              {panelControls}
+              <button type="button" data-docs-share onClick={onShare} disabled={!onShare}>
+                <LockKeyholeIcon />
+                {gt("Share")}
+                <ChevronDownIcon />
+              </button>
+              <span data-docs-account aria-hidden="true">
+                A
+              </span>
+            </div>
+          </div>
+        ) : null}
+        <div data-docs-format-bar className={menusVisible ? undefined : "drag-region"}>
+          <button type="button" data-docs-tool aria-label={gt("Search")} onClick={search}>
+            <SearchIcon />
+          </button>
           <button
             type="button"
             data-docs-tool
-            data-docs-mobile-sidebar
-            aria-label={gt("Toggle main sidebar")}
-            aria-expanded={sidebarVisible}
-            onClick={toggleSidebar}
+            aria-label={gt("Undo")}
+            disabled={!onUndo}
+            onClick={onUndo}
           >
-            <MenuIcon />
+            <Undo2Icon />
           </button>
-          {panelControls}
-          <button type="button" data-docs-share onClick={onShare} disabled={!onShare}>
-            <LockKeyholeIcon />
-            {gt("Share")}
-            <ChevronDownIcon />
+          <button
+            type="button"
+            data-docs-tool
+            aria-label={gt("Redo")}
+            disabled={!onRedo}
+            onClick={onRedo}
+          >
+            <Redo2Icon />
           </button>
-          <span data-docs-account aria-hidden="true">
-            A
+          <button
+            type="button"
+            data-docs-tool
+            aria-label={gt("Print")}
+            onClick={() => window.print()}
+          >
+            <PrinterIcon />
+          </button>
+          <span data-docs-decoration aria-hidden="true">
+            <SpellCheckIcon />
+            <PaintRollerIcon />
+          </span>
+          <span data-docs-divider />
+          <span data-docs-select aria-hidden="true">
+            100% <ChevronDownIcon />
+          </span>
+          <span data-docs-divider />
+          <span data-docs-select aria-hidden="true">
+            {gt("Normal text")} <ChevronDownIcon />
+          </span>
+          <span data-docs-divider />
+          <div ref={setControlsHost} data-docs-model-controls />
+          <span data-docs-divider />
+          <span data-docs-decoration aria-hidden="true">
+            <BoldIcon />
+            <ItalicIcon />
+            <UnderlineIcon />
+            <span data-docs-text-color>A</span>
+            <PencilIcon />
+          </span>
+          <span data-docs-divider />
+          <span data-docs-decoration aria-hidden="true">
+            <LinkIcon />
+          </span>
+          <button
+            type="button"
+            data-docs-tool
+            aria-label={gt("Attach files")}
+            disabled={!onAttachFiles}
+            onClick={onAttachFiles}
+          >
+            <ImageIcon />
+          </button>
+          <span data-docs-divider />
+          <span data-docs-decoration aria-hidden="true">
+            <AlignLeftIcon />
+            <ArrowDownUpIcon />
+            <ListChecksIcon />
+            <ListIcon />
+            <ListOrderedIcon />
+            <IndentDecreaseIcon />
+            <IndentIncreaseIcon />
+            <RemoveFormattingIcon />
+          </span>
+          <span data-docs-toolbar-end>
+            <span data-docs-editing aria-hidden="true">
+              <PencilIcon />
+              <ChevronDownIcon />
+            </span>
+            <span data-docs-divider />
+            <SharedTooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-docs-tool
+                  data-docs-menus-toggle
+                  aria-label={menusLabel}
+                  aria-pressed={!menusVisible}
+                  onClick={() => setMenusVisible(!menusVisible)}
+                >
+                  {menusVisible ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                </button>
+              }
+              label={menusLabel}
+              side="bottom"
+            />
           </span>
         </div>
-      </div>
-      <div data-docs-format-bar>
-        <button type="button" data-docs-tool aria-label={gt("Search")} onClick={search}>
-          <SearchIcon />
-        </button>
-        <button
-          type="button"
-          data-docs-tool
-          aria-label={gt("Undo")}
-          disabled={!onUndo}
-          onClick={onUndo}
-        >
-          <Undo2Icon />
-        </button>
-        <button
-          type="button"
-          data-docs-tool
-          aria-label={gt("Redo")}
-          disabled={!onRedo}
-          onClick={onRedo}
-        >
-          <Redo2Icon />
-        </button>
-        <button
-          type="button"
-          data-docs-tool
-          aria-label={gt("Print")}
-          onClick={() => window.print()}
-        >
-          <PrinterIcon />
-        </button>
-        <span data-docs-decoration aria-hidden="true">
-          <SpellCheckIcon />
-          <PaintRollerIcon />
-        </span>
-        <span data-docs-divider />
-        <span data-docs-select aria-hidden="true">
-          100% <ChevronDownIcon />
-        </span>
-        <span data-docs-divider />
-        <span data-docs-select aria-hidden="true">
-          {gt("Normal text")} <ChevronDownIcon />
-        </span>
-        <span data-docs-divider />
-        <div ref={setControlsHost} data-docs-model-controls />
-        <span data-docs-divider />
-        <span data-docs-decoration aria-hidden="true">
-          <BoldIcon />
-          <ItalicIcon />
-          <UnderlineIcon />
-          <span data-docs-text-color>A</span>
-          <PencilIcon />
-        </span>
-        <span data-docs-divider />
-        <span data-docs-decoration aria-hidden="true">
-          <LinkIcon />
-        </span>
-        <button
-          type="button"
-          data-docs-tool
-          aria-label={gt("Attach files")}
-          disabled={!onAttachFiles}
-          onClick={onAttachFiles}
-        >
-          <ImageIcon />
-        </button>
-        <span data-docs-divider />
-        <span data-docs-decoration aria-hidden="true">
-          <AlignLeftIcon />
-          <ArrowDownUpIcon />
-          <ListChecksIcon />
-          <ListIcon />
-          <ListOrderedIcon />
-          <IndentDecreaseIcon />
-          <IndentIncreaseIcon />
-          <RemoveFormattingIcon />
-        </span>
-        <span data-docs-toolbar-end aria-hidden="true">
-          <PencilIcon />
-          <ChevronDownIcon />
-          <span data-docs-divider />
-          <ChevronUpIcon />
-        </span>
-      </div>
-      <button
-        data-docs-sidebar-toggle
-        type="button"
-        aria-label={gt("Toggle main sidebar")}
-        aria-expanded={sidebarVisible}
-        onClick={toggleSidebar}
+        <SharedTooltipTrigger
+          render={
+            <button
+              data-docs-sidebar-toggle
+              type="button"
+              aria-label={tabsLabel}
+              aria-expanded={sidebarVisible}
+              onClick={toggleSidebar}
+            >
+              {sidebarVisible ? <ArrowLeftIcon /> : <ListIcon />}
+            </button>
+          }
+          label={tabsLabel}
+          side="right"
+        />
+      </header>
+      <aside
+        data-docs-side-panel-rail={sidePanelVisible ? "open" : "closed"}
+        aria-label={gt("Side panel")}
+        inert={inert}
       >
-        <ArrowLeftIcon />
-      </button>
-    </header>,
+        {sidePanelVisible ? (
+          <>
+            <div data-docs-side-apps>
+              {sideApps.map((app) => (
+                <SharedTooltipTrigger
+                  key={app.id}
+                  render={
+                    <button
+                      type="button"
+                      data-docs-side-app={app.id}
+                      aria-label={app.label}
+                      aria-pressed={app.pressed}
+                      disabled={!app.run}
+                      onClick={app.run}
+                    >
+                      {app.icon}
+                    </button>
+                  }
+                  label={app.label}
+                  side="left"
+                />
+              ))}
+              <span data-docs-side-divider />
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-docs-side-app="add"
+                    aria-label={gt("Open a surface")}
+                    disabled={!onOpenSurfacePicker}
+                    onClick={onOpenSurfacePicker}
+                  >
+                    <PlusIcon />
+                  </button>
+                }
+                label={gt("Open a surface")}
+                side="left"
+              />
+            </div>
+            <SharedTooltipTrigger
+              render={
+                <button
+                  type="button"
+                  data-docs-side-panel-toggle
+                  aria-label={gt("Hide side panel")}
+                  aria-expanded
+                  onClick={() => setSidePanelVisible(false)}
+                >
+                  <ChevronRightIcon />
+                </button>
+              }
+              label={gt("Hide side panel")}
+              side="left"
+            />
+          </>
+        ) : (
+          <SharedTooltipTrigger
+            render={
+              <button
+                type="button"
+                data-docs-side-panel-toggle
+                aria-label={gt("Show side panel")}
+                aria-expanded={false}
+                onClick={() => setSidePanelVisible(true)}
+              >
+                <ChevronLeftIcon />
+              </button>
+            }
+            label={gt("Show side panel")}
+            side="left"
+          />
+        )}
+      </aside>
+    </>,
     document.body,
   );
 }
 
+const RULER_INCHES = Array.from({ length: 9 }, (_, index) => index + 1);
+
 export function DocsModeRuler() {
+  const [visible] = useDocsChromePref("ruler");
+  if (!visible) return null;
   return (
     <div data-docs-ruler aria-hidden="true">
+      <div data-docs-ruler-page />
       <div data-docs-ruler-scale>
-        {Array.from({ length: 7 }, (_, index) => (
-          <span key={index}>{index + 1}</span>
+        {RULER_INCHES.map((inch) => (
+          <span key={inch} style={{ "--docs-ruler-inch": inch } as CSSProperties}>
+            {inch}
+          </span>
         ))}
+        <i data-docs-ruler-first-line />
       </div>
+    </div>
+  );
+}
+
+const VERTICAL_RULER_INCHES = Array.from({ length: 11 }, (_, index) => index + 1);
+
+/** The left-edge ruler Docs shows beside the page. It is decoration, like the page edges. */
+export function DocsModeVerticalRuler() {
+  const [visible] = useDocsChromePref("ruler");
+  if (!visible) return null;
+  return (
+    <div data-docs-vertical-ruler aria-hidden="true">
+      {VERTICAL_RULER_INCHES.map((inch) => (
+        <span key={inch} style={{ "--docs-ruler-inch": inch } as CSSProperties}>
+          {inch}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Docs' "Templates / Meeting notes / Email draft" chips, as starters for a blank thread. */
+export function DocsStarterChips({ onPick }: { onPick: (text: string) => void }) {
+  const gt = useGT();
+  const starters = [
+    {
+      id: "plan",
+      icon: <ClipboardListIcon />,
+      label: gt("Plan a feature"),
+      text: gt("Plan this feature step by step: "),
+    },
+    {
+      id: "bug",
+      icon: <BugIcon />,
+      label: gt("Fix a bug"),
+      text: gt("Find and fix the bug where "),
+    },
+    {
+      id: "review",
+      icon: <ScanSearchIcon />,
+      label: gt("Review changes"),
+      text: gt("Review my current changes for bugs and risks."),
+    },
+    {
+      id: "explore",
+      icon: <CompassIcon />,
+      label: gt("Explain this project"),
+      text: gt("Explain how this project is organized."),
+    },
+  ];
+  return (
+    <div data-docs-starters role="group" aria-label={gt("Starters")}>
+      {starters.map((starter) => (
+        <button
+          key={starter.id}
+          type="button"
+          data-docs-starter={starter.id}
+          onClick={() => onPick(starter.text)}
+        >
+          {starter.icon}
+          {starter.label}
+        </button>
+      ))}
     </div>
   );
 }

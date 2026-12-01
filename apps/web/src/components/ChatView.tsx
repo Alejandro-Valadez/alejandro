@@ -1,5 +1,10 @@
 import { m } from "../i18n/messages";
-import { DocsModeRuler, DocsModeToolbar } from "./docsMode/DocsModeToolbar";
+import {
+  DocsModeRuler,
+  DocsModeToolbar,
+  DocsModeVerticalRuler,
+  DocsStarterChips,
+} from "./docsMode/DocsModeToolbar";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -3904,6 +3909,12 @@ export default function ChatView(props: ChatViewProps) {
       }}
     />
   ) : null;
+  const insertDocsStarter = (text: string) => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    composer.insertTextAtEnd(text, { ensureLeadingBoundary: true });
+    composer.focusAtEnd();
+  };
   const openDocsSurfacePicker = () => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().show(activeThreadRef);
@@ -4410,6 +4421,10 @@ export default function ChatView(props: ChatViewProps) {
             onToggleTerminal={
               activeProject && canOperateTerminal ? toggleTerminalVisibilityStable : undefined
             }
+            onToggleRightPanel={activeProject ? toggleRightPanelStable : undefined}
+            threadPanelOpen={threadPanelOpen}
+            terminalOpen={terminalUiState.terminalOpen}
+            rightPanelOpen={rightPanelOpen}
             onShare={
               canShareDocsThread && isServerThread && activeThreadRef
                 ? () => openGuestShareDialog(activeThreadRef)
@@ -4425,6 +4440,7 @@ export default function ChatView(props: ChatViewProps) {
 
         {docsMode ? <DocsModeRuler /> : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
+          {docsMode ? <DocsModeVerticalRuler /> : null}
           <ThreadFindCanvas
             findOptions={{
               skills: timelineSkills,
@@ -4537,7 +4553,18 @@ export default function ChatView(props: ChatViewProps) {
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
                     )
                   }
-                  inlineComposer={docsMode ? composerOverlay : null}
+                  inlineComposer={
+                    docsMode ? (
+                      timelineEmpty && canOperateThread ? (
+                        <>
+                          {composerOverlay}
+                          <DocsStarterChips onPick={insertDocsStarter} />
+                        </>
+                      ) : (
+                        composerOverlay
+                      )
+                    ) : null
+                  }
                   listRef={legendListRef}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
