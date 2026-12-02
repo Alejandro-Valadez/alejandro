@@ -3686,8 +3686,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
+                      // Docs mode lists threads as one-line document tabs.
                       const isCard =
-                        section === "active" || section === "pinned" || section === "working";
+                        !docsMode &&
+                        (section === "active" || section === "pinned" || section === "working");
                       const outline = outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"

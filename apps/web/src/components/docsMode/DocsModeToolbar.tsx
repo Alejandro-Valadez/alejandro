@@ -25,7 +25,10 @@ import {
   ListChecksIcon,
   ListIcon,
   ListOrderedIcon,
-  LockKeyholeIcon,
+  BotIcon,
+  MessageSquareTextIcon,
+  UsersRoundIcon,
+  VideoIcon,
   MenuIcon,
   NotebookTextIcon,
   PaintRollerIcon,
@@ -64,7 +67,9 @@ import {
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
+import { toggleDocsCommentsPanel, useDocsCommentsPanelOpen } from "./docsCommentsPanelStore";
 import type { RuntimeMode } from "@t3tools/contracts";
+import "./docsToolbar.css";
 import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
 import { DocsFloatingOutline } from "./DocsThreadOutline";
 
@@ -114,6 +119,7 @@ export function DocsModeToolbar({
   rightPanelOpen = false,
   onShare,
   onOpenReasoning,
+  account = null,
   documentStatus = null,
   documentStatusLabel,
   pinned,
@@ -143,6 +149,8 @@ export function DocsModeToolbar({
   rightPanelOpen?: boolean;
   onShare?: (() => void) | undefined;
   onOpenReasoning?: (() => void) | undefined;
+  /** Where the open chat runs; its avatar differs per machine, like a Docs account. */
+  account?: { readonly label: string; readonly primary: boolean } | null;
   /** Shown beside the title where Docs says "Saving…" / "Saved to Drive". */
   documentStatus?: DocsDocumentStatus | null;
   documentStatusLabel?: string;
@@ -162,6 +170,7 @@ export function DocsModeToolbar({
   const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
   const [outlineVisible, setOutlineVisible] = useDocsChromePref("outline");
   const [menusVisible, setMenusVisible] = useDocsChromePref("menus");
+  const commentsOpen = useDocsCommentsPanelOpen();
   const [readingNotesVisible, setReadingNotesVisible] = useDocsChromePref("readingNotes");
   const [viewing, setViewing] = useDocsChromePref("viewing");
   const [zoom, setZoom] = useDocsZoom();
@@ -436,20 +445,52 @@ export function DocsModeToolbar({
                 <MenuIcon />
               </button>
               {panelControls}
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-docs-tool
+                    data-docs-title-icon
+                    aria-label={gt`Comments`}
+                    aria-pressed={commentsOpen}
+                    onClick={toggleDocsCommentsPanel}
+                  >
+                    <MessageSquareTextIcon />
+                  </button>
+                }
+                label={gt`Comments`}
+                side="bottom"
+              />
+              <Menu>
+                <MenuTrigger data-docs-meet aria-label={gt`Workspace`}>
+                  <VideoIcon />
+                  <ChevronDownIcon />
+                </MenuTrigger>
+                <MenuPopup side="bottom" align="end" sideOffset={4}>
+                  <MenuItem onClick={onToggleTerminal} disabled={!onToggleTerminal}>
+                    {gt`Toggle terminal`}
+                  </MenuItem>
+                  <MenuItem onClick={onToggleRightPanel} disabled={!onToggleRightPanel}>
+                    {gt`Toggle right panel`}
+                  </MenuItem>
+                  <MenuItem onClick={onOpenSurfacePicker} disabled={!onOpenSurfacePicker}>
+                    {gt`Open a surface`}
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
               <button type="button" data-docs-share onClick={onShare} disabled={!onShare}>
-                <LockKeyholeIcon />
+                <UsersRoundIcon />
                 {gt`Share`}
                 <ChevronDownIcon />
               </button>
-              <span data-docs-account aria-hidden="true">
-                A
-              </span>
+              <DocsAccountAvatar account={account} />
             </div>
           </div>
         ) : null}
         <div data-docs-format-bar className={menusVisible ? undefined : "drag-region"}>
-          <button type="button" data-docs-tool aria-label={gt`Search`} onClick={search}>
+          <button type="button" data-docs-menus-search onClick={search}>
             <SearchIcon />
+            <span>{gt`Menus`}</span>
           </button>
           <button
             type="button"
@@ -591,21 +632,24 @@ export function DocsModeToolbar({
             />
           </span>
         </div>
-        <SharedTooltipTrigger
-          render={
-            <button
-              data-docs-sidebar-toggle
-              type="button"
-              aria-label={tabsLabel}
-              aria-expanded={sidebarVisible}
-              onClick={toggleSidebar}
-            >
-              {sidebarVisible ? <ArrowLeftIcon /> : <ListIcon />}
-            </button>
-          }
-          label={tabsLabel}
-          side="right"
-        />
+        {/* Collapsed, DocsFloatingOutline shows Docs' "☰ Tab" pill instead. */}
+        {sidebarVisible ? (
+          <SharedTooltipTrigger
+            render={
+              <button
+                data-docs-sidebar-toggle
+                type="button"
+                aria-label={tabsLabel}
+                aria-expanded={sidebarVisible}
+                onClick={toggleSidebar}
+              >
+                <ArrowLeftIcon />
+              </button>
+            }
+            label={tabsLabel}
+            side="right"
+          />
+        ) : null}
         {wordCountOpen ? (
           <div data-docs-word-count role="dialog" aria-label={gt`Word count`}>
             <strong>{gt`Word count`}</strong>
@@ -787,5 +831,47 @@ export function DocsStarterChips({ onPick }: { onPick: (text: string) => void })
         </button>
       ))}
     </div>
+  );
+}
+
+const REMOTE_AVATAR_COLORS = ["#7e57c2", "#c2185b", "#ef6c00", "#2e7d32", "#1565c0"] as const;
+
+/** Docs' account circle: your "A" for chats on this computer, a bot for chats on other machines. */
+function DocsAccountAvatar({
+  account,
+}: {
+  account: { readonly label: string; readonly primary: boolean } | null;
+}) {
+  const gt = useGT();
+  if (!account || account.primary) {
+    return (
+      <span
+        data-docs-account
+        role="img"
+        aria-label={account ? gt`Chat on ${{ machine: account.label }}` : gt`Account`}
+      >
+        A
+      </span>
+    );
+  }
+  let hash = 0;
+  for (const char of account.label) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  const color = REMOTE_AVATAR_COLORS[Math.abs(hash) % REMOTE_AVATAR_COLORS.length];
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          data-docs-account
+          data-docs-account-remote
+          role="img"
+          aria-label={gt`Chat on ${{ machine: account.label }}`}
+          style={{ background: color }}
+        >
+          <BotIcon />
+        </span>
+      }
+      label={gt`Chat on ${{ machine: account.label }}`}
+      side="bottom"
+    />
   );
 }

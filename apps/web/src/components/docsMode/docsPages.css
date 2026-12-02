@@ -1,0 +1,59 @@
+/*
+ * Docs mode pages: Letter sheets with gaps, painted as a background that scrolls with the list
+ * (attachment: local), so it costs no DOM and stays aligned under LegendList's virtualization.
+ * Each tile is one page plus its gap. The top layer draws the page's top and bottom edges and
+ * fills the gap with canvas, which also hides the side edges there; the layer below is the
+ * sheet with its side edges. repeat-y also tiles upward, so the first layer covers the phantom
+ * page's shadow above the first sheet.
+ */
+[data-docs-chat] .messages-timeline-scroll {
+  --docs-page-edge: #dadce0;
+  --docs-page-tile: var(--docs-paper-fit) calc(var(--docs-page-height) + var(--docs-page-gap));
+  --docs-page-x: calc(50% + var(--docs-page-shift, 0px));
+  background:
+    linear-gradient(var(--docs-chrome), var(--docs-chrome)) 0 0 / 100% var(--docs-page-gap)
+      no-repeat local,
+    linear-gradient(
+        to bottom,
+        var(--docs-page-edge) 0 1px,
+        transparent 1px calc(var(--docs-page-height) - 1px),
+        var(--docs-page-edge) calc(var(--docs-page-height) - 1px) var(--docs-page-height),
+        rgb(60 64 67 / 14%) var(--docs-page-height),
+        var(--docs-chrome) calc(var(--docs-page-height) + 3px)
+      )
+      var(--docs-page-x) var(--docs-page-gap) / var(--docs-page-tile) repeat-y local,
+    linear-gradient(
+        to right,
+        var(--docs-page-edge) 0 1px,
+        #fff 1px calc(100% - 1px),
+        var(--docs-page-edge) calc(100% - 1px)
+      )
+      var(--docs-page-x) var(--docs-page-gap) / var(--docs-page-tile) repeat-y local,
+    var(--docs-chrome);
+}
+[data-docs-chat] [data-assistant-citation-viewport] {
+  background: var(--docs-chrome);
+}
+
+[data-docs-page-counter] {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  right: 18px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  pointer-events: none;
+  background: rgb(60 64 67 / 92%);
+  color: #fff;
+  font: 500 12px/16px var(--docs-font-family);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+[data-docs-page-counter="visible"] {
+  opacity: 1;
+  transition-duration: 80ms;
+}
+[data-docs-page-counter]:empty {
+  display: none;
+}

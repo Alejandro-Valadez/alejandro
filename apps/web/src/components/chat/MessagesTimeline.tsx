@@ -28,8 +28,18 @@ import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import { DocsReadingNote } from "../docsMode/DocsReadingNote";
-import { clearDocsOutline, publishDocsOutline } from "../docsMode/docsOutlineStore";
-import { deriveDocsOutline, type DocsOutlineEntry } from "../docsMode/docsReadingNotes";
+import { usePublishDocsComments } from "../docsMode/docsCommentsStore";
+import {
+  clearDocsOutline,
+  publishDocsOutline,
+  publishDocsOutlineActive,
+} from "../docsMode/docsOutlineStore";
+import {
+  deriveDocsOutlineTree,
+  docsOutlineHeadingOffset,
+  resolveDocsOutlineActiveId,
+  type DocsOutlineItem,
+} from "../docsMode/docsOutline";
 import {
   type AssistantCitation,
   type EnvironmentId,
@@ -829,15 +839,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const runs = useStableHandoffRuns(runsProp);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
-  const docsOutlineEntries = docsOutlineThreadId === null ? null : deriveDocsOutline(minimapItems);
-  const docsOutlineKey = docsOutlineEntries?.map((entry) => `${entry.id}:${entry.title}`).join("|");
-  const jumpToDocsOutlineEntry = useStableCallback((entry: DocsOutlineEntry) => {
-    const index = rows.findIndex((row) => row.id === entry.id);
+  const docsOutlineEntries =
+    docsOutlineThreadId === null ? null : deriveDocsOutlineTree(minimapItems, rows);
+  const docsOutlineKey = docsOutlineEntries
+    ?.map((entry) => `${entry.id}:${entry.targetId}:${entry.title}`)
+    .join("|");
+  const jumpToDocsOutlineEntry = useStableCallback((entry: DocsOutlineItem) => {
+    const index = rows.findIndex((row) => row.id === entry.targetId);
     if (index < 0) return;
+    const headingOffset = docsOutlineHeadingOffset(listRef.current?.getScrollableNode(), entry);
     void listRef.current?.scrollToIndex({
       index,
       animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET - headingOffset,
     });
   });
   const readDocsOutlineEntries = useStableCallback(() => docsOutlineEntries);
@@ -856,6 +870,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
     [docsOutlineThreadId],
   );
   const docsFinalReplyIds = docsReadingNotes ? finalAssistantReplyIds(rows) : null;
+  usePublishDocsComments(
+    docsFinalReplyIds ? docsOutlineThreadId : null,
+    docsFinalReplyIds
+      ? rows.flatMap((row) =>
+          row.kind === "message" && docsFinalReplyIds.has(row.id)
+            ? [{ rowId: row.id, message: row.message }]
+            : [],
+        )
+      : [],
+    (rowId) => {
+      const index = rows.findIndex((row) => row.id === rowId);
+      if (index < 0) return;
+      void listRef.current?.scrollToIndex({
+        index,
+        animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+      });
+    },
+  );
   const restoreRowIndex =
     restoringThreadPosition && rememberedPosition?.atEnd === false
       ? rows.findIndex((row) => row.id === rememberedPosition.rowId)
@@ -970,6 +1003,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [minimapHitStrip, setMinimapHitStrip] = useState({ left: 0, width: 0 });
   const [minimapCurrentIndex, setMinimapCurrentIndex] = useState<number | null>(null);
   const [minimapAtEnd, setMinimapAtEnd] = useState(false);
+  // The last row reaching into the top half of the view, measured with the minimap on scroll,
+  // so the Docs outline's current section costs nothing while idle.
+  const [docsReadingRowIndex, setDocsReadingRowIndex] = useState<number | null>(null);
+  const docsOutlineActiveId =
+    docsOutlineEntries === null
+      ? null
+      : resolveDocsOutlineActiveId(docsOutlineEntries, docsReadingRowIndex, minimapAtEnd);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the sidebar outline which entry is in view
+  useEffect(() => {
+    if (docsOutlineThreadId !== null) {
+      publishDocsOutlineActive(docsOutlineThreadId, docsOutlineActiveId);
+    }
+  }, [docsOutlineThreadId, docsOutlineActiveId]);
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
@@ -1055,6 +1101,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setMinimapCurrentIndex((current) =>
       current === nextCurrentIndex ? current : nextCurrentIndex,
     );
+    if (docsOutlineThreadId !== null) {
+      const readingEnd = resolveTimelineMinimapVisibleRange({
+        ...state,
+        scroll: scroll + currentInset,
+        scrollLength: (state.scrollLength - currentInset) / 2,
+      }).end;
+      setDocsReadingRowIndex((current) => (current === readingEnd ? current : readingEnd));
+    }
     // The exact bottom, not the follow re-arm zone: Next can still scroll inside that zone.
     setMinimapAtEnd(
       viewport !== undefined &&
@@ -1680,7 +1734,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           </AudioPreviewUnmountContext>
         </div>
         {docsFinalReplyIds?.has(item.id) && item.kind === "message" ? (
-          <DocsReadingNote messageId={item.message.id} text={item.message.text} />
+          <DocsReadingNote message={item.message} />
         ) : null}
       </div>
     </TimelineRowCtx>

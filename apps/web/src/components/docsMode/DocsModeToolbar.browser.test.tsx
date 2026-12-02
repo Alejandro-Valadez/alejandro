@@ -3,7 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { DOCS_SIDEBAR_OPEN_STORAGE_KEY } from "./docsChromePrefs";
-import { publishDocsOutline } from "./docsOutlineStore";
+import { clearDocsOutline, publishDocsOutline, publishDocsOutlineActive } from "./docsOutlineStore";
 import {
   DocsModeRuler,
   DocsModeToolbar,
@@ -40,16 +40,45 @@ it("starts with the tabs panel hidden and remembers when it is shown", async () 
 
 it("keeps the outline available while the tabs panel is collapsed", async () => {
   using _storage = clearStorageAfter();
+  // The outline sits in the gap left of the page, which narrow windows do not have.
+  await page.viewport(1600, 1000);
   const jump = vi.fn();
   publishDocsOutline({
     threadId: "thread-1",
-    entries: [{ id: "prompt-1", rowIndex: 0, title: "First substantive prompt" }],
+    entries: [
+      {
+        id: "prompt-1",
+        rowIndex: 0,
+        title: "First substantive prompt",
+        level: 1,
+        targetId: "prompt-1",
+      },
+      { id: "prompt-1#0", rowIndex: 1, title: "Root cause", level: 2, targetId: "reply-1" },
+      {
+        id: "prompt-2",
+        rowIndex: 2,
+        title: "Second substantive prompt",
+        level: 1,
+        targetId: "prompt-2",
+      },
+    ],
     jump,
   });
+  publishDocsOutlineActive("thread-1", "prompt-2");
   try {
     await using _app = await render(<DocsChrome docsOutlineThreadId="thread-1" />);
     const floating = page.getByRole("complementary", { name: "Outline" });
     await expect.element(floating).toHaveAttribute("data-docs-floating-outline", "open");
+    // Docs' "☰ Tab" pill reopens the panel; the section in view is marked current.
+    await expect
+      .element(floating.getByRole("button", { name: "Show tabs & outlines" }))
+      .toHaveAttribute("data-docs-tabs-pill");
+    await expect
+      .element(floating.getByRole("button", { name: "Second substantive prompt" }))
+      .toHaveAttribute("aria-current", "location");
+    await expect
+      .element(floating.getByRole("button", { name: "Root cause" }))
+      .not.toHaveAttribute("aria-current");
     await floating.getByRole("button", { name: "First substantive prompt" }).click();
     expect(jump).toHaveBeenCalledOnce();
 
@@ -58,7 +87,7 @@ it("keeps the outline available while the tabs panel is collapsed", async () => 
     await floating.getByRole("button", { name: "Show outline" }).click();
     await expect.element(floating).toHaveAttribute("data-docs-floating-outline", "open");
   } finally {
-    publishDocsOutline(null);
+    clearDocsOutline("thread-1");
   }
 });
 

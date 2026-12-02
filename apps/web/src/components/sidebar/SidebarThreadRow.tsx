@@ -1,7 +1,7 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { DocsThreadOutline } from "../docsMode/DocsThreadOutline";
+import { DocsTabIcon, DocsTabMoreButton, DocsThreadOutline } from "../docsMode/DocsThreadOutline";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -1075,6 +1075,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.preventDefault();
     onContextMenu(threadRef, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
+  const handleDocsTabMore = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    onContextMenu(threadRef, { x: bounds.left, y: bounds.bottom }, contextMenuSourceOf(event));
+  };
   const handleKeyDown = (event: ReactKeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     if (
@@ -1854,6 +1858,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     ? "sidebar-row-folder"
                     : "sidebar-row-slim"
               }
+              data-docs-tab={props.docsMode ? (props.isActive ? "active" : "tab") : undefined}
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
@@ -1880,7 +1885,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               multiline || docsStatus ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"
             }
           >
-            {inFolder ? null : (
+            {inFolder ? null : props.docsMode ? (
+              <DocsTabIcon />
+            ) : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
@@ -1919,6 +1926,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : null}
             {sortable?.isDragging ? (
               dragDestination
+            ) : props.docsMode && props.isActive ? (
+              // Docs' open tab trades the time and hover actions for its "⋮" menu.
+              <span
+                className={cn(
+                  "relative ml-auto flex h-6 shrink-0 items-center justify-end",
+                  jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
+                )}
+              >
+                <DocsTabMoreButton onOpen={handleDocsTabMore} />
+                {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
+              </span>
             ) : (
               <span
                 className={cn(
@@ -1929,6 +1947,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 )}
               >
                 <span
+                  data-sidebar-row-time
                   className={cn(
                     "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
                     !isWoke && "group-any-hover/sidebar-row:opacity-0",
