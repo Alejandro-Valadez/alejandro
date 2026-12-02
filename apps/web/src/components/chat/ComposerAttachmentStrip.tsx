@@ -790,6 +790,7 @@ export function ComposerAttachButton({
             type="button"
             variant="ghost"
             size="icon-sm"
+            data-chat-composer-attach
             onPointerDown={(event) => event.preventDefault()}
             onClick={onOpenPicker}
             aria-label={gt`Attach files`}
@@ -815,6 +816,7 @@ export function ComposerAttachButton({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                data-chat-composer-attach
                 aria-label={gt`Attach files or a folder`}
               />
             }

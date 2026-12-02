@@ -1,5 +1,5 @@
 import type { MessagesTimelineRow } from "../chat/MessagesTimeline.logic";
-import { clipText, deriveDocsOutline, type DocsOutlineEntry } from "./docsReadingNotes";
+import { clipText, deriveDocsOutline, type DocsOutlineEntry } from "./docsOutlineSource";
 
 /** An outline entry with Docs' nesting: prompts at level 1, a reply's own headings at level 2. */
 export interface DocsOutlineItem extends DocsOutlineEntry {

@@ -3199,8 +3199,7 @@ code {
 [data-docs-ruler-scale] {
   position: absolute;
   inset-block: 0;
-  /* --docs-page-shift: the page moves left beside margin comments (docsComments.css). */
-  left: calc(50% + var(--docs-page-shift, 0px));
+  left: 50%;
   translate: -50%;
 }
 [data-docs-ruler-page] {
@@ -3482,9 +3481,7 @@ code {
   width: calc(var(--docs-content-width) / var(--docs-zoom, 1));
   margin-inline: auto;
   padding-inline: 0;
-  /* Follows the page beside margin comments; `left` keeps popups free of a new stacking context. */
   position: relative;
-  left: calc(var(--docs-page-shift, 0px) / var(--docs-zoom, 1));
 }
 [data-docs-chat] .messages-timeline-scroll [data-timeline-root] {
   color: #202124;
@@ -3539,6 +3536,41 @@ code {
 }
 [data-docs-chat] [data-testid="timeline-minimap"] {
   display: none;
+}
+/* Docs mode sends with Enter; on phones the round arrow becomes a quiet text link. */
+[data-docs-chat] [data-chat-composer-send] {
+  width: auto;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: #1a73e8;
+  box-shadow: none;
+  font: 500 14px/1 var(--docs-font-family);
+}
+[data-docs-chat] [data-chat-composer-send]:hover:enabled {
+  scale: none;
+  background: #e8f0fe;
+}
+[data-docs-chat] [data-chat-composer-send]:disabled {
+  background: transparent;
+  color: #9aa0a6;
+}
+[data-docs-chat] [data-chat-composer-send-arrow] {
+  display: none;
+}
+/* Enter sends on a keyboard, so the link only stays where a phone keyboard's Enter adds a line. */
+@media (hover: hover) and (pointer: fine) {
+  [data-docs-chat] [data-chat-composer-send]:has([data-chat-composer-send-arrow]) {
+    display: none;
+  }
+}
+/* Files attach from Insert > Attach files, like Docs; the composer keeps no clip. */
+[data-docs-chat] [data-chat-composer-attach] {
+  display: none;
+}
+[data-docs-chat] [data-chat-composer-send]:has([data-chat-composer-send-arrow])::after {
+  content: "Send";
 }
 [data-docs-chat] [data-chat-composer-overlay] {
   padding-top: 14px;

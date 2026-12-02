@@ -27,8 +27,6 @@ import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
-import { DocsReadingNote } from "../docsMode/DocsReadingNote";
-import { usePublishDocsComments } from "../docsMode/docsCommentsStore";
 import {
   clearDocsOutline,
   publishDocsOutline,
@@ -301,8 +299,6 @@ interface MessagesTimelineProps {
   inlineComposer?: ReactNode;
   /** Docs mode: publish this thread's outline to its sidebar tab. */
   docsOutlineThreadId?: string | null;
-  /** Docs mode: margin notes beside long replies. */
-  docsReadingNotes?: boolean;
 
   listRef: React.RefObject<LegendListRef | null>;
   timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -430,7 +426,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   footerStatus = null,
   inlineComposer = null,
   docsOutlineThreadId = null,
-  docsReadingNotes = false,
   onCancelWorktreeSetup,
   retryableWorkspacePreparationRunIds = EMPTY_RUN_IDS,
   onRetryWorkspacePreparation,
@@ -866,26 +861,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
       if (docsOutlineThreadId !== null) clearDocsOutline(docsOutlineThreadId);
     },
     [docsOutlineThreadId],
-  );
-  const docsFinalReplyIds = docsReadingNotes ? finalAssistantReplyIds(rows) : null;
-  usePublishDocsComments(
-    docsFinalReplyIds ? docsOutlineThreadId : null,
-    docsFinalReplyIds
-      ? rows.flatMap((row) =>
-          row.kind === "message" && docsFinalReplyIds.has(row.id)
-            ? [{ rowId: row.id, message: row.message }]
-            : [],
-        )
-      : [],
-    (rowId) => {
-      const index = rows.findIndex((row) => row.id === rowId);
-      if (index < 0) return;
-      void listRef.current?.scrollToIndex({
-        index,
-        animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-        viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-      });
-    },
   );
   const restoreRowIndex =
     restoringThreadPosition && rememberedPosition?.atEnd === false
@@ -1731,9 +1706,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
             <TimelineRowContent row={item} />
           </AudioPreviewUnmountContext>
         </div>
-        {docsFinalReplyIds?.has(item.id) && item.kind === "message" ? (
-          <DocsReadingNote message={item.message} />
-        ) : null}
       </div>
     </TimelineRowCtx>
   );
@@ -2352,21 +2324,4 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
       {loading ? <WorkHistorySkeleton /> : null}
     </div>
   );
-}
-
-/** The last finished assistant message before each user message: the reply a note summarizes. */
-function finalAssistantReplyIds(rows: ReadonlyArray<MessagesTimelineRow>): ReadonlySet<string> {
-  const ids = new Set<string>();
-  let candidate: string | null = null;
-  for (const row of rows) {
-    if (row.kind !== "message") continue;
-    if (row.message.role === "user") {
-      if (candidate !== null) ids.add(candidate);
-      candidate = null;
-    } else if (row.message.role === "assistant" && !row.message.streaming) {
-      candidate = row.id;
-    }
-  }
-  if (candidate !== null) ids.add(candidate);
-  return ids;
 }
