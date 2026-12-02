@@ -23,6 +23,8 @@ const THREAD_PANEL_HEADER_INSET_PX = 12;
 
 export interface PanelLayoutControlsProps {
   showThreadPanelControl?: boolean;
+  /** Docs mode draws thread details as the version-history clock. */
+  threadPanelIcon?: ReactNode;
   showTerminalControl?: boolean;
   showRightPanelControl?: boolean;
   terminalAvailable: boolean;
@@ -43,6 +45,7 @@ export interface PanelLayoutControlsProps {
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
   showThreadPanelControl = true,
+  threadPanelIcon,
   showTerminalControl = true,
   showRightPanelControl = true,
   terminalAvailable,
@@ -71,7 +74,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       variant="ghost"
       size="sm"
     >
-      <SquareMenuIcon className="size-4" />
+      {threadPanelIcon ?? <SquareMenuIcon className="size-4" />}
     </Toggle>
   );
   const threadPanelControl = (

@@ -289,6 +289,43 @@ describe("Docs sidebar", () => {
       });
     },
   );
+
+  it("lists threads as document tabs, the open one with a menu button", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workspaceLayout: "docs" });
+    const activeProject = project("active");
+    const threads = [threadShell(activeProject.id, 1), threadShell(activeProject.id, 2)];
+    const threadRef = { environmentId: activeProject.environmentId, threadId: threads[0]!.id };
+    const show = vi.fn().mockResolvedValue(null);
+    vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as unknown as LocalApi);
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: threadRef,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Thread 2", { exact: true })).toBeVisible();
+    const tabOf = (title: string) =>
+      screen.getByText(title, { exact: true }).element().closest("[data-docs-tab]");
+    expect(tabOf("Thread 1")?.getAttribute("data-docs-tab")).toBe("active");
+    expect(tabOf("Thread 2")?.getAttribute("data-docs-tab")).toBe("tab");
+    expect(tabOf("Thread 2")?.querySelector("[data-docs-tab-icon]")).not.toBeNull();
+    await screen.getByRole("button", { name: "Tab options" }).click();
+    await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
+  });
 });
 
 describe("sidebar render isolation", () => {
@@ -532,7 +569,12 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    // The standard layout keeps Settle on the open row; a Docs tab moves it into its "⋮" menu.
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      workspaceLayout: "standard",
+      sidebarWorkingShelfEnabled: false,
+    });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({

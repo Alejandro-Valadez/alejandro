@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  deriveDocsComments,
   deriveDocsOutline,
   deriveDocsReadingNote,
   docsNoteAuthor,
@@ -65,9 +66,19 @@ describe("deriveDocsReadingNote", () => {
       `${filler}\n\n1. Open **Settings**\n2. Turn off Docs mode\n3. Restart the app\n\nThis takes about 5 minutes.\n\nNext: send me a screenshot.`,
     );
     expect(note).toEqual([
-      { kind: "next", text: "send me a screenshot." },
-      { kind: "steps", text: "Open Settings", count: 3 },
-      { kind: "time", text: "about 5 minutes" },
+      {
+        kind: "next",
+        text: "send me a screenshot.",
+        anchor: "Next: send me a screenshot.",
+      },
+      {
+        kind: "steps",
+        text: "Open Settings",
+        count: 3,
+        anchor: "Open Settings",
+        anchorEnd: "Restart the app",
+      },
+      { kind: "time", text: "about 5 minutes", anchor: "This takes about 5 minutes." },
     ]);
   });
 
@@ -75,8 +86,47 @@ describe("deriveDocsReadingNote", () => {
     expect(deriveDocsReadingNote(`${filler}\n\n\`\`\`bash\npnpm test\n\`\`\``)?.[0]).toEqual({
       kind: "next",
       text: "Run pnpm test",
+      anchor: "pnpm test",
     });
     expect(deriveDocsReadingNote(filler)?.[0]?.kind).toBe("gist");
+  });
+});
+
+describe("deriveDocsComments", () => {
+  const filler = "This paragraph explains the background in more words than anyone needs. ".repeat(
+    12,
+  );
+
+  it("splits a note into one comment per passage, each from a different person", () => {
+    const comments = deriveDocsComments(
+      "message-1",
+      `${filler}\n\n1. Open **Settings**\n2. Turn off Docs mode\n\nFixed the flashing login page.\n\nNext: send me a screenshot.`,
+    );
+    expect(comments.map((comment) => [comment.id, comment.group, comment.anchor])).toEqual([
+      ["message-1:first", "first", "Next: send me a screenshot."],
+      ["message-1:steps", "steps", "Open Settings"],
+      ["message-1:wrap", "wrap", "Fixed the flashing login page."],
+    ]);
+    expect(comments[1]!.anchorEnd).toBe("Turn off Docs mode");
+    expect(new Set(comments.map((comment) => comment.author.name)).size).toBe(3);
+  });
+
+  it("keeps the gist with Do first, and time with wins, so there are never more than three", () => {
+    const comments = deriveDocsComments(
+      "message-2",
+      `${filler}\n\nRestart the app once.\n\nThis takes about 5 minutes.`,
+    );
+    expect(comments.map((comment) => comment.lines.map((line) => line.kind))).toEqual([
+      ["next"],
+      ["time"],
+    ]);
+    const solo = deriveDocsComments("message-3", `${filler}\n\nRestart the app once.`);
+    expect(solo).toHaveLength(1);
+    expect(solo[0]!.lines.map((line) => line.kind)).toEqual(["next", "gist"]);
+  });
+
+  it("gives short replies no comments", () => {
+    expect(deriveDocsComments("message-4", "Done. Run the tests.")).toEqual([]);
   });
 });
 

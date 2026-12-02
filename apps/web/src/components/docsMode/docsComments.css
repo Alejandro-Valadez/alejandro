@@ -1,0 +1,362 @@
+/*
+ * Docs mode comments: reading-note comment cards beside long replies, their yellow anchors, the
+ * 60/40 page shift, and the Comments panel.
+ *
+ * Page shift contract: `--docs-page-shift` (a registered <length>, default 0px) is how far the page
+ * sits right of center, so it is negative while margin comments show. It is set here, on
+ * [data-docs-ruler] and the Docs chat canvas, only while margin comments show and the chat column
+ * is wide enough. Everything drawn at the page's horizontal position adds it to its centering:
+ * the page sheets, the ruler's page strip and scale, and the content/composer lanes.
+ */
+
+/* Registered so the container units below resolve once, where the shift is set. */
+@property --docs-page-shift {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root:has([data-docs-toolbar]) {
+  --docs-comments-column: 300px;
+  --docs-comments-gap: 16px;
+  --docs-comments-panel-width: min(400px, 100vw);
+  /* Room kept left of the page; the floating tabs pill sits there when the tabs panel is shut. */
+  --docs-comments-left-clear: 24px;
+}
+:root:has([data-docs-floating-outline]) {
+  --docs-comments-left-clear: 240px;
+}
+
+/* The chat column decides the layout, so the ruler and the page agree on it. */
+:root:has([data-docs-toolbar]) [data-chat-column] {
+  container: docs-column / inline-size;
+}
+
+::highlight(docs-comment) {
+  background-color: #fef2cd;
+}
+::highlight(docs-comment-active) {
+  background-color: #ffdea0;
+}
+
+/* Narrow pages: the comments stack under the reply, on the page. */
+[data-docs-comments] {
+  display: grid;
+  gap: 8px;
+  width: var(--docs-content-width);
+  margin: 4px auto 16px;
+}
+
+[data-docs-comment] {
+  padding: 12px 12px 14px 16px;
+  border-radius: 12px;
+  background: #f0f4f9;
+  color: #1f1f1f;
+  font:
+    14px/20px "Google Sans Text",
+    Roboto,
+    var(--docs-font-family);
+  outline: none;
+  cursor: default;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+[data-docs-comment][data-active],
+[data-docs-comment]:hover,
+[data-docs-comment]:focus-within {
+  background: #e9eef6;
+}
+[data-docs-comment]:focus-visible {
+  box-shadow: 0 0 0 2px #0b57d0;
+}
+[data-docs-comment] > header,
+[data-docs-panel-comment-byline] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+[data-docs-comment-avatar] {
+  flex: none;
+  color: #2d2424;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+[data-docs-comment-byline] {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+[data-docs-comment-byline] strong {
+  overflow: hidden;
+  color: #1f1f1f;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-docs-comment-byline] time {
+  color: #444746;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-docs-comment-actions] {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-inline-end: -4px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+[data-docs-comment][data-active] [data-docs-comment-actions],
+[data-docs-comment]:hover [data-docs-comment-actions],
+[data-docs-comment]:focus-within [data-docs-comment-actions],
+[data-docs-comment-actions]:has([data-popup-open]) {
+  opacity: 1;
+}
+[data-docs-comment-resolve],
+[data-docs-comment-more] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-comment-resolve] {
+  color: #0b57d0;
+}
+[data-docs-comment-resolve]:hover,
+[data-docs-comment-more]:hover,
+[data-docs-comment-more][data-popup-open] {
+  background: rgb(68 71 70 / 8%);
+}
+[data-docs-comment-resolve] svg,
+[data-docs-comment-more] svg {
+  width: 20px;
+  height: 20px;
+}
+[data-docs-comment-resolve] svg {
+  stroke-width: 2.5;
+}
+
+[data-docs-comment-body] {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  color: #1f1f1f;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+[data-docs-comment-body] b {
+  font-weight: 500;
+}
+
+/* Wide pages: comments sit in a column right of the page, which moves left to make room. */
+@container docs-column (min-width: 1220px) {
+  :root[data-docs-comment-layout="margin"]
+    :is([data-docs-ruler], [data-chat-canvas][data-docs-chat]) {
+    /*
+     * Docs centers the page and the comment column together (half the column's width), but never
+     * so far that the page runs under the tabs pill, and always far enough for the column to fit.
+     */
+    --docs-page-shift: min(
+      (100cqw - var(--docs-paper-width)) / 2 - var(--docs-comments-column) - 2 *
+        var(--docs-comments-gap),
+      max(
+        (var(--docs-comments-column) + var(--docs-comments-gap)) / -2,
+        var(--docs-comments-left-clear) - (100cqw - var(--docs-paper-width)) / 2
+      )
+    );
+  }
+  /* Positioned against the timeline row, starting where it would sit in flow (under the reply). */
+  :root[data-docs-comment-layout="margin"] [data-docs-comments] {
+    position: absolute;
+    left: calc(
+      50% + var(--docs-page-shift, 0px) + var(--docs-paper-fit) / 2 + var(--docs-comments-gap)
+    );
+    display: block;
+    width: var(--docs-comments-column);
+    height: 0;
+    margin: 0;
+  }
+  :root[data-docs-comment-layout="margin"] [data-docs-comment] {
+    position: absolute;
+    top: var(--docs-comment-top, 0px);
+    inset-inline: 0;
+  }
+}
+:root[data-docs-comment-layout="panel"] [data-docs-comments] {
+  display: none;
+}
+
+/* The Comments panel (title bar comment icon). */
+:root[data-docs-comment-layout="panel"]:has([data-docs-toolbar]) [data-slot="sidebar-wrapper"] {
+  padding-inline-end: calc(var(--docs-side-panel-width, 0px) + var(--docs-comments-panel-width));
+}
+[data-docs-comments-panel] {
+  position: fixed;
+  z-index: 38;
+  top: var(--docs-chrome-height, 121px);
+  right: var(--docs-side-panel-width, 0px);
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--docs-comments-panel-width, 400px);
+  padding: 0 8px 12px 0;
+  background: var(--docs-chrome, #f8fafd);
+  color: #1f1f1f;
+  font:
+    14px/20px "Google Sans Text",
+    Roboto,
+    var(--docs-font-family);
+}
+[data-docs-comments-panel] > header,
+[data-docs-comments-tabs],
+[data-docs-comments-list] {
+  background: #f0f4f9;
+}
+[data-docs-comments-panel] > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 0 16px;
+  border-radius: 16px 16px 0 0;
+}
+[data-docs-comments-panel] h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+[data-docs-comments-close] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-comments-close]:hover {
+  background: rgb(68 71 70 / 8%);
+}
+[data-docs-comments-close] svg {
+  width: 22px;
+  height: 22px;
+}
+[data-docs-comments-tabs] {
+  display: flex;
+  gap: 4px;
+  padding: 4px 12px 0;
+  border-bottom: 1px solid #c4c7c5;
+}
+[data-docs-comments-tab] {
+  position: relative;
+  height: 44px;
+  padding: 0 12px;
+  color: #444746;
+  font-size: 14px;
+  font-weight: 500;
+}
+[data-docs-comments-tab]:hover {
+  color: #1f1f1f;
+}
+[data-docs-comments-tab][aria-selected="true"] {
+  color: #0b57d0;
+}
+[data-docs-comments-tab][aria-selected="true"]::after {
+  position: absolute;
+  inset: auto 8px 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #0b57d0;
+  content: "";
+}
+[data-docs-comments-list] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px 12px;
+  border-radius: 0 0 16px 16px;
+  scrollbar-width: thin;
+}
+[data-docs-comments-list] ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-docs-panel-comment] {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: #e9eef6;
+  color: #1f1f1f;
+  text-align: start;
+}
+[data-docs-panel-comment]:hover,
+[data-docs-panel-comment][data-active] {
+  background: #dde3ea;
+}
+[data-docs-panel-comment]:focus-visible {
+  outline: 2px solid #0b57d0;
+  outline-offset: 2px;
+}
+[data-docs-panel-comment-context] {
+  overflow: hidden;
+  color: #444746;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-docs-panel-comment] [data-docs-comment-body] {
+  margin-top: 0;
+}
+[data-docs-comments-empty] {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: #444746;
+  text-align: center;
+}
+[data-docs-comments-empty] p {
+  margin: 0;
+}
+[data-docs-comments-empty] button {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background: #0b57d0;
+  color: #fff;
+  font-weight: 500;
+}
+
+@media (max-width: 767px) {
+  :root[data-docs-comment-layout="panel"]:has([data-docs-toolbar]) [data-slot="sidebar-wrapper"] {
+    padding-inline-end: 0;
+  }
+  [data-docs-comments-panel] {
+    z-index: 45;
+    width: 100vw;
+    padding: 0;
+  }
+}
+
+@media print {
+  [data-docs-comments],
+  [data-docs-comments-panel] {
+    display: none;
+  }
+}

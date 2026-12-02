@@ -1,0 +1,103 @@
+/* Docs toolbar details: the "Menus" search pill, title-row icons, the per-machine avatar. */
+
+[data-docs-menus-search] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin-inline-end: 4px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #444746;
+  font: 14px var(--docs-font-family);
+}
+[data-docs-menus-search]:hover {
+  background: #f8f9fa;
+}
+[data-docs-menus-search] svg {
+  width: 18px;
+  height: 18px;
+}
+
+[data-docs-title-actions] [data-panel-layout-controls] button,
+[data-docs-title-icon] {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #444746;
+}
+[data-docs-title-actions] [data-panel-layout-controls] button:hover,
+[data-docs-title-icon]:hover {
+  background: #e7ebf0;
+}
+[data-docs-title-icon] svg {
+  width: 20px;
+  height: 20px;
+}
+[data-docs-title-icon][aria-pressed="true"] {
+  background: #d3e3fd;
+  color: #041e49;
+}
+[data-docs-meet] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  color: #444746;
+  -webkit-app-region: no-drag;
+}
+[data-docs-meet]:hover,
+[data-docs-meet][data-popup-open] {
+  background: #e7ebf0;
+}
+[data-docs-meet] svg {
+  width: 20px;
+  height: 20px;
+}
+[data-docs-meet] svg:last-child {
+  width: 14px;
+  height: 14px;
+}
+
+[data-docs-account-remote] {
+  color: #fff;
+}
+[data-docs-account-remote] svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Like Docs' font box: a fixed-width field that cuts the model name short ("Quest…"). */
+[data-docs-model-controls] [data-chat-provider-model-picker] {
+  width: 104px;
+  min-width: 104px;
+  max-width: 104px;
+  overflow: hidden;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+[data-docs-model-controls] [data-chat-provider-model-picker] > * {
+  min-width: 0;
+}
+[data-docs-model-controls] [data-chat-provider-model-picker-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  [data-docs-menus-search] span,
+  [data-docs-meet],
+  [data-docs-title-icon] {
+    display: none;
+  }
+  [data-docs-menus-search] {
+    padding: 0 8px;
+  }
+}

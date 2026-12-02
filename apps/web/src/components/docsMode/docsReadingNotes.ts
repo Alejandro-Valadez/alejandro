@@ -124,6 +124,10 @@ export interface DocsReadingNoteLine {
   readonly text: string;
   /** For `steps`: how many numbered steps the reply has. */
   readonly count?: number;
+  /** The plain text this line talks about, found again in the rendered reply to highlight it. */
+  readonly anchor?: string;
+  /** Where a multi-line anchor (a step list) ends. */
+  readonly anchorEnd?: string;
 }
 
 /** Replies shorter than this read fine on their own, so they get no note. */
@@ -145,7 +149,7 @@ export function deriveDocsReadingNote(markdown: string): DocsReadingNoteLine[] |
   const steps: string[] = [];
   let command: string | null = null;
   let fence: { shell: boolean } | null = null;
-  let explicitNext: string | null = null;
+  let explicitNext: { readonly text: string; readonly line: string } | null = null;
 
   for (const raw of markdown.split("\n")) {
     if (fence) {
@@ -162,7 +166,7 @@ export function deriveDocsReadingNote(markdown: string): DocsReadingNoteLine[] |
     if (!line) continue;
     if (numbered) steps.push(line);
     const next = NEXT_LABEL.exec(line);
-    if (next && explicitNext === null) explicitNext = next[3]!.trim();
+    if (next && explicitNext === null) explicitNext = { text: next[3]!.trim(), line };
     prose.push(line);
   }
 
@@ -172,43 +176,150 @@ export function deriveDocsReadingNote(markdown: string): DocsReadingNoteLine[] |
       .map((sentence) => sentence.trim())
       .filter(Boolean),
   );
-  const action =
-    explicitNext ??
-    sentences.find((sentence) => ACTION_START.test(sentence)) ??
-    (command ? `Run ${command}` : null);
+  const actionSentence = sentences.find((sentence) => ACTION_START.test(sentence)) ?? null;
+  const action = explicitNext?.text ?? actionSentence ?? (command ? `Run ${command}` : null);
+  const actionAnchor = explicitNext?.line ?? actionSentence ?? command;
   const gist = sentences.find((sentence) => wordCount(sentence) >= 4) ?? null;
   const time = TIME.exec(prose.join(" "));
+  const timeSentence = sentences.find((sentence) => TIME.test(sentence));
   const done = sentences.find((sentence) => DONE_START.test(sentence)) ?? null;
 
   const lines: DocsReadingNoteLine[] = [];
-  if (action) lines.push({ kind: "next", text: clipText(action, NOTE_CHARS) });
-  else if (gist) lines.push({ kind: "gist", text: clipText(gist, NOTE_CHARS) });
+  const anchored = (anchor: string | null | undefined) => (anchor ? { anchor } : {});
+  if (action) {
+    lines.push({ kind: "next", text: clipText(action, NOTE_CHARS), ...anchored(actionAnchor) });
+  } else if (gist) lines.push({ kind: "gist", text: clipText(gist, NOTE_CHARS), anchor: gist });
   if (steps.length >= 2) {
-    lines.push({ kind: "steps", text: clipText(steps[0]!, NOTE_CHARS), count: steps.length });
+    lines.push({
+      kind: "steps",
+      text: clipText(steps[0]!, NOTE_CHARS),
+      count: steps.length,
+      anchor: steps[0]!,
+      anchorEnd: steps.at(-1)!,
+    });
   }
-  if (time && lines.length < 3) lines.push({ kind: "time", text: time[0].trim() });
+  if (time && lines.length < 3) {
+    lines.push({ kind: "time", text: time[0].trim(), ...anchored(timeSentence) });
+  }
   if (done && lines.length < 3 && done !== action && done !== gist) {
-    lines.push({ kind: "done", text: clipText(done, NOTE_CHARS) });
+    lines.push({ kind: "done", text: clipText(done, NOTE_CHARS), anchor: done });
   }
   if (lines.length === 1 && lines[0]!.kind === "next" && gist && gist !== action) {
-    lines.push({ kind: "gist", text: clipText(gist, NOTE_CHARS) });
+    lines.push({ kind: "gist", text: clipText(gist, NOTE_CHARS), anchor: gist });
   }
   return lines.length > 0 ? lines : null;
 }
 
-export const DOCS_NOTE_AUTHORS = [
-  { name: "Maya", color: "#1e8e3e" },
-  { name: "Jordan", color: "#d93025" },
-  { name: "Priya", color: "#9334e6" },
-  { name: "Leo", color: "#e37400" },
-  { name: "Sam", color: "#1a73e8" },
-] as const;
+/** Which margin comment a note line belongs to: one comment per passage, as in Docs. */
+export type DocsCommentGroup = "first" | "steps" | "wrap";
 
-/** A stable "random" commenter per message, so a note keeps its author across reloads. */
-export function docsNoteAuthor(messageId: string): (typeof DOCS_NOTE_AUTHORS)[number] {
+const COMMENT_GROUP: Record<DocsReadingNoteKind, DocsCommentGroup> = {
+  next: "first",
+  gist: "first",
+  steps: "steps",
+  time: "wrap",
+  done: "wrap",
+};
+
+export interface DocsCommentDraft {
+  /** Stable per message and group, so resolving one comment survives reloads. */
+  readonly id: string;
+  readonly group: DocsCommentGroup;
+  readonly lines: ReadonlyArray<DocsReadingNoteLine>;
+  /** The reply text the comment is anchored to, or null when it has none. */
+  readonly anchor: string | null;
+  readonly anchorEnd: string | null;
+  readonly author: DocsNoteAuthor;
+}
+
+/**
+ * Splits a reply's reading note into separate Docs comments: "Do first", the step list, and
+ * time/wins, each from a different commenter and anchored to the passage it talks about.
+ */
+export function deriveDocsComments(messageId: string, markdown: string): DocsCommentDraft[] {
+  const lines = deriveDocsReadingNote(markdown);
+  if (!lines) return [];
+  const comments: DocsCommentDraft[] = [];
+  for (const line of lines) {
+    const group = COMMENT_GROUP[line.kind];
+    const existing = comments.find((comment) => comment.group === group);
+    if (existing) {
+      comments[comments.indexOf(existing)] = { ...existing, lines: [...existing.lines, line] };
+      continue;
+    }
+    comments.push({
+      id: `${messageId}:${group}`,
+      group,
+      lines: [line],
+      anchor: line.anchor ?? null,
+      anchorEnd: line.anchorEnd ?? null,
+      author: docsNoteAuthor(messageId, comments.length),
+    });
+  }
+  return comments;
+}
+
+export interface DocsNoteAuthor {
+  readonly name: string;
+  /** Shirt color, also the fallback accent. */
+  readonly color: string;
+  readonly background: string;
+  readonly skin: string;
+  readonly hair: string;
+  readonly hairStyle: "bun" | "short" | "long" | "curly" | "buzz";
+}
+
+export const DOCS_NOTE_AUTHORS: ReadonlyArray<DocsNoteAuthor> = [
+  {
+    name: "Maya Chen",
+    color: "#1e8e3e",
+    background: "#ceead6",
+    skin: "#f3cfb1",
+    hair: "#2b2321",
+    hairStyle: "bun",
+  },
+  {
+    name: "Jordan Reyes",
+    color: "#d93025",
+    background: "#fad2cf",
+    skin: "#c98e66",
+    hair: "#3b2a20",
+    hairStyle: "short",
+  },
+  {
+    name: "Priya Patel",
+    color: "#9334e6",
+    background: "#e9d2fd",
+    skin: "#b9805a",
+    hair: "#1d1615",
+    hairStyle: "long",
+  },
+  {
+    name: "Leo Martin",
+    color: "#e37400",
+    background: "#feefc3",
+    skin: "#f5d6bf",
+    hair: "#b5651d",
+    hairStyle: "curly",
+  },
+  {
+    name: "Sam Okafor",
+    color: "#1a73e8",
+    background: "#d2e3fc",
+    skin: "#7a4e33",
+    hair: "#121212",
+    hairStyle: "buzz",
+  },
+];
+
+/**
+ * A stable "random" commenter per message, so a note keeps its author across reloads. `offset`
+ * picks the next commenters along, so a reply's comments come from different people.
+ */
+export function docsNoteAuthor(messageId: string, offset = 0): DocsNoteAuthor {
   let hash = 0;
   for (let index = 0; index < messageId.length; index += 1) {
     hash = (hash * 31 + messageId.charCodeAt(index)) | 0;
   }
-  return DOCS_NOTE_AUTHORS[Math.abs(hash) % DOCS_NOTE_AUTHORS.length]!;
+  return DOCS_NOTE_AUTHORS[(Math.abs(hash) + offset) % DOCS_NOTE_AUTHORS.length]!;
 }

@@ -1,4 +1,5 @@
 import { m } from "../i18n/messages";
+import { HistoryIcon } from "lucide-react";
 import {
   DocsModeRuler,
   DocsModeToolbar,
@@ -7,6 +8,8 @@ import {
   type DocsDocumentStatus,
 } from "./docsMode/DocsModeToolbar";
 import { useDocsChromePref } from "./docsMode/docsChromePrefs";
+import { DocsPageCounter } from "./docsMode/DocsPageCounter";
+import { DocsCommentsPanel } from "./docsMode/DocsCommentsPanel";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
@@ -4460,8 +4463,21 @@ export default function ChatView(props: ChatViewProps) {
                     shortcutLabel={rightPanelMaximizeShortcutLabel}
                   />
                 ) : null}
-                <PanelLayoutControls {...panelToggleControlProps} />
+                <PanelLayoutControls
+                  {...panelToggleControlProps}
+                  showTerminalControl={false}
+                  showRightPanelControl={false}
+                  threadPanelIcon={<HistoryIcon className="size-5" />}
+                />
               </>
+            }
+            account={
+              activeEnvironment
+                ? {
+                    label: activeEnvironment.label,
+                    primary: activeEnvironment.environmentId === primaryEnvironment?.environmentId,
+                  }
+                : null
             }
             onToggleThreadDetails={toggleThreadPanelStable}
             onToggleTerminal={
@@ -4493,6 +4509,7 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
 
         {docsMode ? <DocsModeRuler /> : null}
+        {docsMode ? <DocsCommentsPanel /> : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           {docsMode ? <DocsModeVerticalRuler /> : null}
           <ThreadFindCanvas
@@ -4675,6 +4692,7 @@ export default function ChatView(props: ChatViewProps) {
                 />
               </WorkspaceMutationIdContext>
 
+              {docsMode ? <DocsPageCounter /> : null}
               {showScrollToBottom && !isThreadFindActive && (
                 <ScrollToEndButton
                   bottom={docsMode ? 12 : scrollToEndClearance + 4}

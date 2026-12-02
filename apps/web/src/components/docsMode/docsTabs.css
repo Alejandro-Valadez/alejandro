@@ -1,0 +1,317 @@
+/*
+ * Docs mode's tabs panel, styled after Google Docs: the "Document tabs" header, one tab per
+ * thread (the open one a blue pill with "⋮"), its outline on a thin gray line with the section in
+ * view in blue, and the "☰ Tab" pill that stands in for the panel while it is collapsed.
+ */
+
+:root:has([data-docs-toolbar]) {
+  --docs-tabs-text: #1f1f1f;
+  --docs-tabs-muted: #444746;
+  --docs-tabs-blue: #0b57d0;
+  --docs-tabs-active: #d3e3fd;
+  --docs-tabs-hover: rgb(68 71 70 / 8%);
+  --docs-tabs-line: #c4c7c5;
+  /* The tab icon's center, where the outline's line runs. */
+  --docs-tabs-icon-center: 27px;
+}
+
+/* Back arrow: hides the panel, round hover like Docs. */
+[data-docs-sidebar-toggle][aria-expanded="true"] {
+  left: 14px;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  color: var(--docs-tabs-muted);
+}
+:root:has([data-docs-ruler]) [data-docs-sidebar-toggle][aria-expanded="true"] {
+  left: 14px;
+}
+[data-docs-sidebar-toggle][aria-expanded="true"]:hover {
+  background: var(--docs-tabs-hover);
+}
+[data-docs-sidebar-toggle][aria-expanded="true"] svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* "Document tabs" with "+" on the right. */
+[data-docs-sidebar-header] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+[data-docs-sidebar-name] {
+  height: 40px;
+  /* Lines the label up just inside the tab pills and the "+" over their "⋮". */
+  margin-inline-end: -14px;
+  padding: 0 0 0 0;
+  color: var(--docs-tabs-muted);
+  font: 500 14px/20px var(--docs-font-family);
+}
+[data-docs-sidebar-name] [data-sidebar="menu-button"],
+[data-docs-sidebar-header] [data-sidebar="menu-button"] {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--docs-tabs-muted);
+}
+[data-docs-sidebar-name] [data-sidebar="menu-button"]:hover,
+[data-docs-sidebar-header] [data-sidebar="menu-button"]:hover {
+  background: var(--docs-tabs-hover);
+}
+[data-docs-sidebar-name] svg {
+  width: 20px;
+  height: 20px;
+}
+/* Search stays, as a quiet rounded field under the header. */
+[data-docs-sidebar-header] > div:has(> [data-sidebar="input"]) {
+  height: 36px;
+  border-radius: 18px;
+  padding-inline: 14px 8px;
+  color: var(--docs-tabs-muted);
+  font-family: var(--docs-font-family);
+}
+
+/* Tabs: one row per thread. */
+[data-docs-tab] {
+  min-height: 36px;
+  gap: 11px;
+  padding-inline: 18px 6px;
+  border-radius: 18px;
+  box-shadow: none;
+  color: var(--docs-tabs-text);
+  font: 14px/20px var(--docs-font-family);
+}
+[data-docs-tab="tab"]:hover {
+  background: var(--docs-tabs-hover);
+}
+[data-docs-tab] > div {
+  gap: 11px;
+}
+[data-docs-tab] > div > span[dir] {
+  color: inherit;
+  font-weight: 400;
+}
+[data-docs-tab-icon] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--docs-tabs-muted);
+}
+:root:has([data-docs-toolbar]) [data-app-sidebar] [data-thread-item] [data-docs-tab="active"],
+[data-docs-tab="active"] {
+  border-radius: 18px;
+  background: var(--docs-tabs-active);
+  color: var(--docs-tabs-blue);
+}
+[data-docs-tab="active"] > div > span[dir] {
+  font-weight: 500;
+}
+[data-docs-tab="active"] [data-docs-tab-icon] {
+  color: var(--docs-tabs-blue);
+}
+/* Docs tabs carry no timestamp; the hover actions keep their slot. */
+[data-docs-tab] [data-sidebar-row-time]:not(:has(button)) {
+  display: none;
+}
+[data-docs-tab-more] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  color: var(--docs-tabs-muted);
+}
+[data-docs-tab-more]:hover {
+  background: rgb(11 87 208 / 8%);
+}
+[data-docs-tab-more] svg {
+  width: 18px;
+  height: 18px;
+}
+/* Status chips sit under the title, lined up with it. */
+[data-docs-tab] > div:has(> [data-docs-thread-status]) {
+  padding-inline-start: 29px;
+}
+[data-docs-tab] [data-docs-thread-status] {
+  font-family: var(--docs-font-family);
+  font-weight: 500;
+}
+
+/* Outline: entries on a thin gray line under the tab icon, the section in view in blue. */
+[data-docs-outline] ol {
+  display: block;
+  margin: 2px 6px 10px var(--docs-tabs-icon-center);
+  padding: 0;
+  border-inline-start: 1px solid var(--docs-tabs-line);
+  list-style: none;
+}
+[data-docs-outline] li {
+  position: relative;
+}
+[data-docs-outline] button {
+  display: block;
+  width: 100%;
+  height: 36px;
+  overflow: hidden;
+  padding: 0 10px 0 20px;
+  border-radius: 0 18px 18px 0;
+  color: var(--docs-tabs-muted);
+  font: 14px/36px var(--docs-font-family);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-docs-outline] [data-docs-outline-level="2"] button {
+  padding-inline-start: 32px;
+}
+[data-docs-outline] button:hover {
+  background: var(--docs-tabs-hover);
+  color: var(--docs-tabs-text);
+}
+[data-docs-outline] button[aria-current] {
+  color: var(--docs-tabs-blue);
+}
+[data-docs-outline] button[aria-current]::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -1.5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--docs-tabs-blue);
+  content: "";
+}
+
+/* Collapsed panel: Docs' "☰ Tab" pill, with the outline under it in the canvas gap. */
+[data-docs-floating-outline] {
+  position: fixed;
+  z-index: 41;
+  top: calc(var(--docs-chrome-height, 121px) + var(--docs-ruler-height, 19px) + 12px);
+  left: 24px;
+  display: flex;
+  max-height: calc(
+    100dvh - var(--docs-chrome-height, 121px) - var(--docs-ruler-height, 19px) - 24px
+  );
+  flex-direction: column;
+  width: auto;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--docs-tabs-muted);
+  font: 14px/20px var(--docs-font-family);
+  pointer-events: none;
+}
+:root:has([data-docs-vertical-ruler]) [data-docs-floating-outline] {
+  left: 36px;
+}
+[data-docs-floating-outline] > * {
+  pointer-events: auto;
+}
+[data-docs-floating-outline="closed"] {
+  width: auto;
+  border-radius: 0;
+}
+[data-docs-floating-outline] [data-docs-floating-outline-header],
+[data-docs-floating-outline="closed"] [data-docs-floating-outline-header] {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0;
+  font-weight: 400;
+}
+[data-docs-tabs-pill] {
+  display: inline-flex;
+  max-width: 220px;
+  height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 0 12px;
+  border-radius: 18px;
+  background: #e1e6ed;
+  color: var(--docs-tabs-text);
+  font: 500 14px/20px var(--docs-font-family);
+}
+[data-docs-tabs-pill]:hover {
+  background: #d6dce5;
+}
+[data-docs-tabs-pill] svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--docs-tabs-muted);
+}
+[data-docs-tabs-pill] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-docs-floating-outline-toggle] {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--docs-tabs-muted);
+}
+[data-docs-floating-outline-toggle]:hover {
+  background: var(--docs-tabs-hover);
+}
+[data-docs-floating-outline-toggle] svg {
+  width: 18px;
+  height: 18px;
+}
+[data-docs-floating-outline] > [data-docs-outline] {
+  /* Stays in the gap left of the page: half of what the page leaves, less a margin. */
+  width: min(
+    248px,
+    max(
+      0px,
+      (
+          100vw - var(--docs-side-panel-width, 0px) - var(--docs-paper-width, 816px) *
+            var(--docs-zoom, 1)
+        ) /
+        2 - 48px
+    )
+  );
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+:root[data-docs-comment-layout="margin"] [data-docs-floating-outline] > [data-docs-outline] {
+  /* Comments push the page up to ~160px left; leave that room so the outline never covers it. */
+  width: min(
+    248px,
+    max(
+      0px,
+      (
+          100vw - var(--docs-side-panel-width, 0px) - var(--docs-paper-width, 816px) *
+            var(--docs-zoom, 1)
+        ) /
+        2 - 208px
+    )
+  );
+}
+[data-docs-floating-outline] [data-docs-outline] ol {
+  max-height: none;
+  margin: 0 0 8px 21px;
+  overflow: visible;
+}
+@media (max-width: 1180px) {
+  [data-docs-floating-outline] > [data-docs-outline] {
+    display: none;
+  }
+}
+/* Phones reach tabs from the title row's sheet, and the canvas has no gap to float in. */
+@media (max-width: 767px), print {
+  [data-docs-floating-outline] {
+    display: none;
+  }
+}

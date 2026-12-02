@@ -2891,7 +2891,7 @@ code {
   --docs-page-insets-max: 152px;
   --docs-page-insets: min(18%, var(--docs-page-insets-max));
   --docs-page-height: 1056px;
-  --docs-page-gap: 16px;
+  --docs-page-gap: 10px;
   --docs-content-width: min(
     var(--docs-paper-width) - var(--docs-page-insets-max),
     100% - 2 * var(--docs-paper-gutter) - var(--docs-page-insets)
@@ -3199,7 +3199,8 @@ code {
 [data-docs-ruler-scale] {
   position: absolute;
   inset-block: 0;
-  left: 50%;
+  /* --docs-page-shift: the page moves left beside margin comments (docsComments.css). */
+  left: calc(50% + var(--docs-page-shift, 0px));
   translate: -50%;
 }
 [data-docs-ruler-page] {
@@ -3470,21 +3471,7 @@ code {
   --docs-paper-fit: min(var(--docs-paper-width), 100% - 2 * var(--docs-paper-gutter));
   scrollbar-gutter: stable both-edges;
   padding-inline: 0;
-  background:
-    repeating-linear-gradient(
-        to bottom,
-        #fff 0 var(--docs-page-height),
-        var(--docs-chrome) var(--docs-page-height)
-          calc(var(--docs-page-height) + var(--docs-page-gap))
-      )
-      center 1px / var(--docs-paper-fit) 100% no-repeat,
-    linear-gradient(
-        to right,
-        var(--docs-border) 1px,
-        white 1px calc(100% - 1px),
-        var(--docs-border) calc(100% - 1px)
-      )
-      center 1px / var(--docs-paper-fit) calc(100% - 1px) no-repeat;
+  /* The page sheets are drawn in docsMode/docsPages.css. */
 }
 [data-docs-chat] .messages-timeline-scroll > div {
   padding-top: 37px;
@@ -3495,6 +3482,9 @@ code {
   width: calc(var(--docs-content-width) / var(--docs-zoom, 1));
   margin-inline: auto;
   padding-inline: 0;
+  /* Follows the page beside margin comments; `left` keeps popups free of a new stacking context. */
+  position: relative;
+  left: calc(var(--docs-page-shift, 0px) / var(--docs-zoom, 1));
 }
 [data-docs-chat] .messages-timeline-scroll [data-timeline-root] {
   color: #202124;
@@ -3845,187 +3835,14 @@ code {
   color: #fff;
 }
 
-/* Outline under the open tab: Docs' heading list. */
-[data-docs-outline] ol {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  margin: 2px 6px 8px 26px;
-  padding: 0 0 0 8px;
-  border-inline-start: 1px solid #c4c7c5;
-  list-style: none;
-}
-[data-docs-outline] button {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  padding: 4px 8px;
-  border-radius: 4px;
-  color: #444746;
-  font-size: 12.5px;
-  line-height: 1.35;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-docs-outline] button:hover {
-  background: #e9eef6;
-  color: #0b57d0;
-}
+/* The tabs panel's outline and collapsed pill live in components/docsMode/docsTabs.css. */
 
-/* Keep the active thread's outline available after the tabs sidebar is collapsed. */
-[data-docs-floating-outline] {
-  position: fixed;
-  z-index: 41;
-  top: calc(var(--docs-chrome-height) + var(--docs-ruler-height) + 12px);
-  left: 16px;
-  width: 246px;
-  overflow: hidden;
-  border: 1px solid #dadce0;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 96%);
-  box-shadow:
-    0 1px 2px rgb(60 64 67 / 30%),
-    0 2px 6px 2px rgb(60 64 67 / 15%);
-  color: #3c4043;
-  font: 13px/1.35 var(--docs-font-family);
-}
-[data-docs-floating-outline="closed"] {
-  width: 36px;
-  border-radius: 50%;
-}
-[data-docs-floating-outline-header] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 38px;
-  padding: 3px 4px 3px 14px;
-  font-weight: 500;
-}
-[data-docs-floating-outline="closed"] [data-docs-floating-outline-header] {
-  justify-content: center;
-  padding: 2px;
-}
-[data-docs-floating-outline-toggle] {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  color: #444746;
-}
-[data-docs-floating-outline-toggle]:hover {
-  background: #e9eef6;
-}
-[data-docs-floating-outline-toggle] svg {
-  width: 18px;
-  height: 18px;
-}
-[data-docs-floating-outline] [data-docs-outline] ol {
-  max-height: min(48vh, 360px);
-  margin: 0 8px 10px 18px;
-  overflow-y: auto;
-}
-
-/* Reading notes: Docs-style comments beside long replies. */
-[data-docs-chat] .messages-timeline-scroll {
-  container: docs-page / inline-size;
-}
-[data-docs-reading-note] {
-  position: relative;
-  width: var(--docs-content-width);
-  margin: 6px auto 14px;
-  padding: 10px 12px 12px;
-  border-radius: 8px;
-  background: #fff;
-  color: #1f1f1f;
-  font: 13px/1.45 var(--docs-font-family);
-  box-shadow:
-    0 1px 2px rgb(60 64 67 / 30%),
-    0 1px 3px 1px rgb(60 64 67 / 15%);
-}
-@container docs-page (min-width: 1300px) {
-  [data-docs-chat] .messages-timeline-row-frame:has(> [data-docs-reading-note]) > .chat-content-lane {
-    width: calc((var(--docs-content-width) - 24px) / var(--docs-zoom, 1));
-    translate: -12px 0;
-  }
-  [data-docs-reading-note] {
-    position: absolute;
-    top: 30px;
-    left: calc(50% + min(var(--docs-paper-width), 100% - 2 * var(--docs-paper-gutter)) / 2 + 14px);
-    width: min(260px, (100% - min(var(--docs-paper-width), 100%)) / 2 - 28px);
-    margin: 0;
-  }
-}
-[data-docs-reading-note] header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-[data-docs-note-avatar] {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-[data-docs-note-byline] {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  line-height: 1.2;
-}
-[data-docs-note-byline] small {
-  color: #5f6368;
-  font-size: 11.5px;
-}
-[data-docs-note-resolve] {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: #0b57d0;
-}
-[data-docs-note-resolve]:hover {
-  background: #e9eef6;
-}
-[data-docs-note-resolve] svg {
-  width: 17px;
-  height: 17px;
-}
-[data-docs-reading-note] ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-[data-docs-reading-note] li b {
-  font-weight: 600;
-}
-[data-docs-note-kind="next"] b {
-  color: #0b57d0;
-}
-[data-docs-note-kind="done"] b {
-  color: #146c2e;
-}
 @media (max-width: 767px), print {
   [data-docs-doc-status] {
     font-size: 0;
     padding: 0;
   }
   [data-docs-editing-label] {
-    display: none;
-  }
-}
-@media print {
-  [data-docs-reading-note] {
     display: none;
   }
 }
