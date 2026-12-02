@@ -37,5 +37,5 @@ export function setDocsModeActive(next: boolean): boolean {
 
 export function docsModeWindowTitle(threadTitle: string | null): string {
   const title = threadTitle?.trim() || m(msg("Untitled document"));
-  return m(msg("{title} - Docs", { title }));
+  return m(msg`${{ title }} - Docs`);
 }

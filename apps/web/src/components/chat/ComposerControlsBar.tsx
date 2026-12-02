@@ -226,7 +226,7 @@ export function ComposerControlsBar(props: {
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
       triggerSuffix={docsControlsHost ? null : effort.suffix}
-      {...(docsControlsHost ? { triggerAriaLabel: gt("Model") } : {})}
+      {...(docsControlsHost ? { triggerAriaLabel: gt`Model` } : {})}
       triggerDetail={effort.detail}
       triggerShortcuts={
         docsControlsHost

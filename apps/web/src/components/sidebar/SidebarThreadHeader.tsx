@@ -65,17 +65,15 @@ export function SidebarThreadHeader({
 
   const newThreadButton = (
     <SidebarHeaderIconButton
-      label={gt("New thread")}
+      label={gt`New thread`}
       tooltip={
         showNewThreadInProjectHint ? (
           <span className="flex flex-col gap-0.5">
             <span>{newThreadLabel}</span>
             <span className="text-muted-foreground">
               {newThreadInProjectShortcutLabel
-                ? gt("New thread in current project: Shift+click ({shortcut})", {
-                    shortcut: newThreadInProjectShortcutLabel,
-                  })
-                : gt("New thread in current project: Shift+click")}
+                ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+                : gt`New thread in current project: Shift+click`}
             </span>
           </span>
         ) : (
@@ -93,7 +91,7 @@ export function SidebarThreadHeader({
     <div data-docs-sidebar-header={docsMode || undefined} className="isolate flex items-center gap-1">
       {docsMode ? (
         <div data-docs-sidebar-name>
-          <span>{gt("Document tabs")}</span>
+          <span>{gt`Document tabs`}</span>
           {newThreadButton}
         </div>
       ) : null}
@@ -165,7 +163,7 @@ export function SidebarThreadHeader({
       <div className="flex shrink-0 items-center">
         {hasProjects ? projectScope : null}
         {docsMode && hasProjects ? (
-          <SidebarHeaderIconButton label={gt("Add project")} onClick={onNewProject}>
+          <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
             <FolderPlusIcon />
           </SidebarHeaderIconButton>
         ) : null}

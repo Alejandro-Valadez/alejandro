@@ -4,10 +4,7 @@ import { ChevronLeftIcon, ListIcon } from "lucide-react";
 import { useDocsChromePref } from "./docsChromePrefs";
 import { useDocsOutline, type DocsOutlineSnapshot } from "./docsOutlineStore";
 
-function DocsOutlineEntries({
-  entries,
-  jump,
-}: Pick<DocsOutlineSnapshot, "entries" | "jump">) {
+function DocsOutlineEntries({ entries, jump }: Pick<DocsOutlineSnapshot, "entries" | "jump">) {
   return (
     <ol>
       {entries.map((entry) => (
@@ -27,7 +24,7 @@ export function DocsThreadOutline({ threadKey }: { threadKey: string }) {
   const outline = useDocsOutline(threadKey);
   if (!outline || outline.entries.length === 0) return null;
   return (
-    <nav data-docs-outline aria-label={gt("Outline")}>
+    <nav data-docs-outline aria-label={gt`Outline`}>
       <DocsOutlineEntries entries={outline.entries} jump={outline.jump} />
     </nav>
   );
@@ -47,16 +44,13 @@ export function DocsFloatingOutline({
   if (tabsSidebarVisible || !outline || outline.entries.length === 0) return null;
 
   return (
-    <aside
-      data-docs-floating-outline={outlineVisible ? "open" : "closed"}
-      aria-label={gt("Outline")}
-    >
+    <aside data-docs-floating-outline={outlineVisible ? "open" : "closed"} aria-label={gt`Outline`}>
       <div data-docs-floating-outline-header>
-        {outlineVisible ? <span>{gt("Outline")}</span> : null}
+        {outlineVisible ? <span>{gt`Outline`}</span> : null}
         <button
           type="button"
           data-docs-floating-outline-toggle
-          aria-label={outlineVisible ? gt("Hide outline") : gt("Show outline")}
+          aria-label={outlineVisible ? gt`Hide outline` : gt`Show outline`}
           aria-expanded={outlineVisible}
           onClick={() => setOutlineVisible(!outlineVisible)}
         >
@@ -64,7 +58,7 @@ export function DocsFloatingOutline({
         </button>
       </div>
       {outlineVisible ? (
-        <nav data-docs-outline aria-label={gt("Outline")}>
+        <nav data-docs-outline aria-label={gt`Outline`}>
           <DocsOutlineEntries entries={outline.entries} jump={outline.jump} />
         </nav>
       ) : null}

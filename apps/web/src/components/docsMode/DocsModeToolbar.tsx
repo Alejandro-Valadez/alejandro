@@ -191,20 +191,20 @@ export function DocsModeToolbar({
     {
       id: "editing",
       icon: <PencilIcon />,
-      label: gt("Editing"),
-      detail: gt("The agent changes files directly"),
+      label: gt`Editing`,
+      detail: gt`The agent changes files directly`,
     },
     {
       id: "suggesting",
       icon: <MessageSquarePlusIcon />,
-      label: gt("Suggesting"),
-      detail: gt("The agent asks before each change"),
+      label: gt`Suggesting`,
+      detail: gt`The agent asks before each change`,
     },
     {
       id: "viewing",
       icon: <EyeIcon />,
-      label: gt("Viewing"),
-      detail: gt("Read only: hide the message box"),
+      label: gt`Viewing`,
+      detail: gt`Read only: hide the message box`,
     },
   ] as const;
   const currentEditingMode = editingModes.find((mode) => mode.id === editingMode)!;
@@ -212,85 +212,85 @@ export function DocsModeToolbar({
   const canGoForward = useCanNavigateHistory("forward");
   const settings = () => dispatchMenuAction("open-settings");
   const search = () => openCommandPalette({ query: "" });
-  const tabsLabel = sidebarVisible ? gt("Hide tabs & outlines") : gt("Show tabs & outlines");
-  const menusLabel = menusVisible ? gt("Hide the menus") : gt("Show the menus");
+  const tabsLabel = sidebarVisible ? gt`Hide tabs & outlines` : gt`Show tabs & outlines`;
+  const menusLabel = menusVisible ? gt`Hide the menus` : gt`Show the menus`;
   const menus: ReadonlyArray<readonly [string, string, ReadonlyArray<DocsMenuEntry>]> = [
     [
       "file",
-      gt("File"),
+      gt`File`,
       [
-        action(gt("New thread"), onNewThread),
-        ...(onAddProject ? [action(gt("Add project"), onAddProject)] : []),
-        action(gt("Attach files"), onAttachFiles),
-        action(gt("Share"), onShare),
-        action(gt("Print"), () => window.print()),
+        action(gt`New thread`, onNewThread),
+        ...(onAddProject ? [action(gt`Add project`, onAddProject)] : []),
+        action(gt`Attach files`, onAttachFiles),
+        action(gt`Share`, onShare),
+        action(gt`Print`, () => window.print()),
       ],
     ],
-    ["edit", gt("Edit"), [action(gt("Search"), search), action(gt("Find in thread"), onFind)]],
+    ["edit", gt`Edit`, [action(gt`Search`, search), action(gt`Find in thread`, onFind)]],
     [
       "view",
-      gt("View"),
+      gt`View`,
       [
         {
           kind: "check",
-          label: gt("Show tabs & outlines"),
+          label: gt`Show tabs & outlines`,
           checked: sidebarVisible,
           onChange: toggleSidebar,
         },
         {
           kind: "check",
-          label: gt("Show ruler"),
+          label: gt`Show ruler`,
           checked: rulerVisible,
           onChange: () => setRulerVisible(!rulerVisible),
         },
         {
           kind: "check",
-          label: gt("Show outline"),
+          label: gt`Show outline`,
           checked: outlineVisible,
           onChange: () => setOutlineVisible(!outlineVisible),
         },
         {
           kind: "check",
-          label: gt("Show side panel"),
+          label: gt`Show side panel`,
           checked: sidePanelVisible,
           onChange: () => setSidePanelVisible(!sidePanelVisible),
         },
         {
           kind: "check",
-          label: gt("Show the menus"),
+          label: gt`Show the menus`,
           checked: menusVisible,
           onChange: () => setMenusVisible(!menusVisible),
         },
         {
           kind: "check",
-          label: gt("Show reading notes"),
+          label: gt`Show reading notes`,
           checked: readingNotesVisible,
           onChange: () => setReadingNotesVisible(!readingNotesVisible),
         },
         { kind: "separator", id: "view-history" },
-        action(gt("Go back"), canGoBack ? () => navigateHistory("back") : undefined),
-        action(gt("Go forward"), canGoForward ? () => navigateHistory("forward") : undefined),
-        action(gt("Open a surface"), onOpenSurfacePicker),
+        action(gt`Go back`, canGoBack ? () => navigateHistory("back") : undefined),
+        action(gt`Go forward`, canGoForward ? () => navigateHistory("forward") : undefined),
+        action(gt`Open a surface`, onOpenSurfacePicker),
       ],
     ],
-    ["insert", gt("Insert"), [action(gt("Attach files"), onAttachFiles)]],
-    ["format", gt("Format"), [action(gt("Reasoning effort"), onOpenReasoning)]],
+    ["insert", gt`Insert`, [action(gt`Attach files`, onAttachFiles)]],
+    ["format", gt`Format`, [action(gt`Reasoning effort`, onOpenReasoning)]],
     [
       "tools",
-      gt("Tools"),
+      gt`Tools`,
       [
-        action(gt("Word count"), wordCount ? () => setWordCountOpen(wordCount()) : undefined),
-        action(gt("Thread details"), onToggleThreadDetails),
-        action(gt("Toggle terminal"), onToggleTerminal),
+        action(gt`Word count`, wordCount ? () => setWordCountOpen(wordCount()) : undefined),
+        action(gt`Thread details`, onToggleThreadDetails),
+        action(gt`Toggle terminal`, onToggleTerminal),
       ],
     ],
-    ["extensions", gt("Extensions"), [action(gt("Open a surface"), onOpenSurfacePicker)]],
+    ["extensions", gt`Extensions`, [action(gt`Open a surface`, onOpenSurfacePicker)]],
     [
       "help",
-      gt("Help"),
+      gt`Help`,
       [
-        action(gt("Settings"), settings),
-        action(gt("Turn off Docs mode"), () => {
+        action(gt`Settings`, settings),
+        action(gt`Turn off Docs mode`, () => {
           void updateClientSettings({ workspaceLayout: "standard" });
         }),
       ],
@@ -306,29 +306,29 @@ export function DocsModeToolbar({
   }> = [
     {
       id: "details",
-      label: gt("Thread details"),
+      label: gt`Thread details`,
       icon: <NotebookTextIcon />,
       pressed: threadPanelOpen,
       run: onToggleThreadDetails,
     },
     {
       id: "terminal",
-      label: gt("Toggle terminal"),
+      label: gt`Toggle terminal`,
       icon: <SquareTerminalIcon />,
       pressed: terminalOpen,
       run: onToggleTerminal,
     },
     {
       id: "files",
-      label: gt("Toggle right panel"),
+      label: gt`Toggle right panel`,
       icon: <FolderOpenIcon />,
       pressed: rightPanelOpen,
       run: onToggleRightPanel,
     },
-    { id: "search", label: gt("Search"), icon: <SearchIcon />, pressed: false, run: search },
+    { id: "search", label: gt`Search`, icon: <SearchIcon />, pressed: false, run: search },
     {
       id: "settings",
-      label: gt("Settings"),
+      label: gt`Settings`,
       icon: <SettingsIcon />,
       pressed: false,
       run: settings,
@@ -369,14 +369,14 @@ export function DocsModeToolbar({
                       <button
                         type="button"
                         data-docs-star
-                        aria-label={pinned ? gt("Unpin thread") : gt("Pin thread")}
+                        aria-label={pinned ? gt`Unpin thread` : gt`Pin thread`}
                         aria-pressed={pinned === true}
                         onClick={onTogglePinned}
                       >
                         <StarIcon />
                       </button>
                     }
-                    label={pinned ? gt("Unpin thread") : gt("Pin thread")}
+                    label={pinned ? gt`Unpin thread` : gt`Pin thread`}
                     side="bottom"
                   />
                 ) : null}
@@ -395,7 +395,7 @@ export function DocsModeToolbar({
                   </span>
                 ) : null}
               </div>
-              <nav data-docs-menus aria-label={gt("File")}>
+              <nav data-docs-menus aria-label={gt`File`}>
                 {menus.map(([id, label, items]) => (
                   <Menu key={id}>
                     <MenuTrigger data-docs-menu-trigger={id}>{label}</MenuTrigger>
@@ -438,7 +438,7 @@ export function DocsModeToolbar({
               {panelControls}
               <button type="button" data-docs-share onClick={onShare} disabled={!onShare}>
                 <LockKeyholeIcon />
-                {gt("Share")}
+                {gt`Share`}
                 <ChevronDownIcon />
               </button>
               <span data-docs-account aria-hidden="true">
@@ -448,13 +448,13 @@ export function DocsModeToolbar({
           </div>
         ) : null}
         <div data-docs-format-bar className={menusVisible ? undefined : "drag-region"}>
-          <button type="button" data-docs-tool aria-label={gt("Search")} onClick={search}>
+          <button type="button" data-docs-tool aria-label={gt`Search`} onClick={search}>
             <SearchIcon />
           </button>
           <button
             type="button"
             data-docs-tool
-            aria-label={gt("Undo")}
+            aria-label={gt`Undo`}
             disabled={!onUndo}
             onClick={onUndo}
           >
@@ -463,7 +463,7 @@ export function DocsModeToolbar({
           <button
             type="button"
             data-docs-tool
-            aria-label={gt("Redo")}
+            aria-label={gt`Redo`}
             disabled={!onRedo}
             onClick={onRedo}
           >
@@ -472,7 +472,7 @@ export function DocsModeToolbar({
           <button
             type="button"
             data-docs-tool
-            aria-label={gt("Print")}
+            aria-label={gt`Print`}
             onClick={() => window.print()}
           >
             <PrinterIcon />
@@ -483,7 +483,7 @@ export function DocsModeToolbar({
           </span>
           <span data-docs-divider />
           <Menu>
-            <MenuTrigger data-docs-select data-docs-zoom aria-label={gt("Zoom")}>
+            <MenuTrigger data-docs-select data-docs-zoom aria-label={gt`Zoom`}>
               {zoom}% <ChevronDownIcon />
             </MenuTrigger>
             <MenuPopup side="bottom" align="start" sideOffset={4}>
@@ -501,7 +501,7 @@ export function DocsModeToolbar({
           </Menu>
           <span data-docs-divider />
           <span data-docs-select aria-hidden="true">
-            {gt("Normal text")} <ChevronDownIcon />
+            {gt`Normal text`} <ChevronDownIcon />
           </span>
           <span data-docs-divider />
           <div ref={setControlsHost} data-docs-model-controls />
@@ -520,7 +520,7 @@ export function DocsModeToolbar({
           <button
             type="button"
             data-docs-tool
-            aria-label={gt("Attach files")}
+            aria-label={gt`Attach files`}
             disabled={!onAttachFiles}
             onClick={onAttachFiles}
           >
@@ -541,7 +541,7 @@ export function DocsModeToolbar({
             <Menu>
               <MenuTrigger
                 data-docs-editing={editingMode}
-                aria-label={gt("Mode: {mode}", { mode: currentEditingMode.label })}
+                aria-label={gt`Mode: ${{ mode: currentEditingMode.label }}`}
               >
                 {currentEditingMode.icon}
                 <span data-docs-editing-label>{currentEditingMode.label}</span>
@@ -549,7 +549,7 @@ export function DocsModeToolbar({
               </MenuTrigger>
               <MenuPopup side="bottom" align="end" sideOffset={4}>
                 <MenuGroup>
-                  <MenuGroupLabel>{gt("Mode")}</MenuGroupLabel>
+                  <MenuGroupLabel>{gt`Mode`}</MenuGroupLabel>
                   <MenuRadioGroup value={editingMode} onValueChange={setEditingMode}>
                     {editingModes.map((mode) => (
                       <MenuRadioItem
@@ -607,25 +607,25 @@ export function DocsModeToolbar({
           side="right"
         />
         {wordCountOpen ? (
-          <div data-docs-word-count role="dialog" aria-label={gt("Word count")}>
-            <strong>{gt("Word count")}</strong>
+          <div data-docs-word-count role="dialog" aria-label={gt`Word count`}>
+            <strong>{gt`Word count`}</strong>
             <dl>
-              <dt>{gt("Words")}</dt>
+              <dt>{gt`Words`}</dt>
               <dd>{wordCountOpen.words.toLocaleString()}</dd>
-              <dt>{gt("Messages")}</dt>
+              <dt>{gt`Messages`}</dt>
               <dd>{wordCountOpen.messages.toLocaleString()}</dd>
-              <dt>{gt("Approximate tokens")}</dt>
+              <dt>{gt`Approximate tokens`}</dt>
               <dd>{Math.round(wordCountOpen.words * 1.35).toLocaleString()}</dd>
             </dl>
             <button type="button" onClick={() => setWordCountOpen(null)}>
-              {gt("OK")}
+              {gt`OK`}
             </button>
           </div>
         ) : null}
       </header>
       <aside
         data-docs-side-panel-rail={sidePanelVisible ? "open" : "closed"}
-        aria-label={gt("Side panel")}
+        aria-label={gt`Side panel`}
         inert={inert}
       >
         {sidePanelVisible ? (
@@ -656,14 +656,14 @@ export function DocsModeToolbar({
                   <button
                     type="button"
                     data-docs-side-app="add"
-                    aria-label={gt("Open a surface")}
+                    aria-label={gt`Open a surface`}
                     disabled={!onOpenSurfacePicker}
                     onClick={onOpenSurfacePicker}
                   >
                     <PlusIcon />
                   </button>
                 }
-                label={gt("Open a surface")}
+                label={gt`Open a surface`}
                 side="left"
               />
             </div>
@@ -672,14 +672,14 @@ export function DocsModeToolbar({
                 <button
                   type="button"
                   data-docs-side-panel-toggle
-                  aria-label={gt("Hide side panel")}
+                  aria-label={gt`Hide side panel`}
                   aria-expanded
                   onClick={() => setSidePanelVisible(false)}
                 >
                   <ChevronRightIcon />
                 </button>
               }
-              label={gt("Hide side panel")}
+              label={gt`Hide side panel`}
               side="left"
             />
           </>
@@ -689,22 +689,19 @@ export function DocsModeToolbar({
               <button
                 type="button"
                 data-docs-side-panel-toggle
-                aria-label={gt("Show side panel")}
+                aria-label={gt`Show side panel`}
                 aria-expanded={false}
                 onClick={() => setSidePanelVisible(true)}
               >
                 <ChevronLeftIcon />
               </button>
             }
-            label={gt("Show side panel")}
+            label={gt`Show side panel`}
             side="left"
           />
         )}
       </aside>
-      <DocsFloatingOutline
-        threadKey={docsOutlineThreadId}
-        tabsSidebarVisible={sidebarVisible}
-      />
+      <DocsFloatingOutline threadKey={docsOutlineThreadId} tabsSidebarVisible={sidebarVisible} />
     </>,
     document.body,
   );
@@ -754,30 +751,30 @@ export function DocsStarterChips({ onPick }: { onPick: (text: string) => void })
     {
       id: "plan",
       icon: <ClipboardListIcon />,
-      label: gt("Plan a feature"),
-      text: gt("Plan this feature step by step: "),
+      label: gt`Plan a feature`,
+      text: gt`Plan this feature step by step: `,
     },
     {
       id: "bug",
       icon: <BugIcon />,
-      label: gt("Fix a bug"),
-      text: gt("Find and fix the bug where "),
+      label: gt`Fix a bug`,
+      text: gt`Find and fix the bug where `,
     },
     {
       id: "review",
       icon: <ScanSearchIcon />,
-      label: gt("Review changes"),
-      text: gt("Review my current changes for bugs and risks."),
+      label: gt`Review changes`,
+      text: gt`Review my current changes for bugs and risks.`,
     },
     {
       id: "explore",
       icon: <CompassIcon />,
-      label: gt("Explain this project"),
-      text: gt("Explain how this project is organized."),
+      label: gt`Explain this project`,
+      text: gt`Explain how this project is organized.`,
     },
   ];
   return (
-    <div data-docs-starters role="group" aria-label={gt("Starters")}>
+    <div data-docs-starters role="group" aria-label={gt`Starters`}>
       {starters.map((starter) => (
         <button
           key={starter.id}
