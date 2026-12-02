@@ -39,36 +39,33 @@ export const DocsReadingNote = memo(function DocsReadingNote({
   const label = (line: DocsReadingNoteLine) => {
     switch (line.kind) {
       case "next":
-        return gt("Do first");
+        return gt`Do first`;
       case "gist":
-        return gt("Gist");
+        return gt`Gist`;
       case "steps":
-        return gt("{count} steps", { count: line.count ?? 0 });
+        return gt`${{ count: line.count ?? 0 }} steps`;
       case "time":
-        return gt("Time");
+        return gt`Time`;
       case "done":
-        return gt("Win");
+        return gt`Win`;
     }
   };
   return (
-    <aside
-      data-docs-reading-note
-      aria-label={gt("Reading note from {name}", { name: author.name })}
-    >
+    <aside data-docs-reading-note aria-label={gt`Reading note from ${{ name: author.name }}`}>
       <header>
         <span data-docs-note-avatar style={{ background: author.color }} aria-hidden="true">
           {author.name.charAt(0)}
         </span>
         <span data-docs-note-byline>
           <strong>{author.name}</strong>
-          <small>{gt("Reading note")}</small>
+          <small>{gt`Reading note`}</small>
         </span>
         <SharedTooltipTrigger
           render={
             <button
               type="button"
               data-docs-note-resolve
-              aria-label={gt("Resolve")}
+              aria-label={gt`Resolve`}
               onClick={() =>
                 setResolved((current) => [...current, messageId].slice(-RESOLVED_LIMIT))
               }
@@ -76,7 +73,7 @@ export const DocsReadingNote = memo(function DocsReadingNote({
               <CheckIcon />
             </button>
           }
-          label={gt("Resolve")}
+          label={gt`Resolve`}
           side="top"
         />
       </header>

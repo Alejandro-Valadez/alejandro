@@ -1003,7 +1003,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const docsPlanReady =
     props.docsMode && (status === "ready" || status === "waiting") && hasSidebarPlanReady(thread);
   const topStatus = docsPlanReady
-    ? { label: gt("Plan Ready"), icon: "plan" as const, className: "text-warning-foreground" }
+    ? { label: gt`Plan Ready`, icon: "plan" as const, className: "text-warning-foreground" }
     : status === "connecting" || status === "reconnecting" || status === "offline"
       ? {
           label:

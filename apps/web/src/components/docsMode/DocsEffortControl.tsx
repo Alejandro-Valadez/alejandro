@@ -59,7 +59,7 @@ export function DocsEffortControl({
         {traits ? (
           <EffortButtons traits={traits} disabled={disabled} triggerProps={triggerProps} />
         ) : (
-          <PopoverTrigger {...triggerProps} aria-label={gt("Reasoning effort")}>
+          <PopoverTrigger {...triggerProps} aria-label={gt`Reasoning effort`}>
             -
           </PopoverTrigger>
         )}
@@ -68,7 +68,7 @@ export function DocsEffortControl({
           align="start"
           width="sm"
           padding="none"
-          aria-label={gt("Reasoning effort")}
+          aria-label={gt`Reasoning effort`}
         >
           <div className="flex max-h-[60vh] flex-col bg-popover">
             <ComposerEffortColumn traits={traits} />
@@ -113,22 +113,19 @@ function EffortButtons({
       <button
         type="button"
         data-docs-tool
-        aria-label={gt("Decrease reasoning effort")}
+        aria-label={gt`Decrease reasoning effort`}
         disabled={!canStep || !previous}
         onClick={() => step(previous)}
       >
         −
       </button>
-      <PopoverTrigger
-        {...triggerProps}
-        aria-label={gt("Reasoning effort: {level}", { level: label })}
-      >
+      <PopoverTrigger {...triggerProps} aria-label={gt`Reasoning effort: ${{ level: label }}`}>
         {label}
       </PopoverTrigger>
       <button
         type="button"
         data-docs-tool
-        aria-label={gt("Increase reasoning effort")}
+        aria-label={gt`Increase reasoning effort`}
         disabled={!canStep || !next}
         onClick={() => step(next)}
       >

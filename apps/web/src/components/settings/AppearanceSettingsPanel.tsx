@@ -178,16 +178,14 @@ export function AppearanceSettingsPanel() {
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow
           {...searchableSetting("setting-docs-mode")}
-          description={gt(
-            "Make the app look like a document editor: a white page, a document title bar and menus. Toggle it anytime with Ctrl+Alt+D.",
-          )}
+          description={gt`Make the app look like a document editor: a white page, a document title bar and menus. Toggle it anytime with Ctrl+Alt+D.`}
           control={
             <Switch
               checked={settings.workspaceLayout === "docs"}
               onCheckedChange={(checked) =>
                 updateSettings({ workspaceLayout: checked ? "docs" : "standard" })
               }
-              aria-label={gt("Docs mode")}
+              aria-label={gt`Docs mode`}
             />
           }
         />

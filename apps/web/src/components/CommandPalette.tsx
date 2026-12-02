@@ -1992,7 +1992,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:docs-mode",
     searchTerms: ["docs", "document", "disguise", "google", "writing", "mode"],
-    title: gt("Toggle Docs mode"),
+    title: gt`Toggle Docs mode`,
     icon: <FileTextIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "docsMode.toggle",
     run: async () => {

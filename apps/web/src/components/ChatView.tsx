@@ -3931,13 +3931,13 @@ export default function ChatView(props: ChatViewProps) {
   const docsDocumentStatusLabel =
     docsDocumentStatus === "needs-you"
       ? pendingApprovals.length > 0
-        ? gt("Needs your approval")
-        : gt("Waiting for your answer")
+        ? gt`Needs your approval`
+        : gt`Waiting for your answer`
       : docsDocumentStatus === "working"
-        ? gt("Working…")
+        ? gt`Working…`
         : docsDocumentStatus === "failed"
-          ? gt("Something went wrong")
-          : gt("All caught up");
+          ? gt`Something went wrong`
+          : gt`All caught up`;
   const docsThreadPinned = activeThreadShell?.pinnedAt != null;
   const toggleDocsThreadPinned =
     docsMode && isServerThread && activeThreadRef && canOperateThread

@@ -34,7 +34,7 @@ export function NoProjectsHero() {
     >
       {docsMode ? (
         <DocsModeToolbar
-          title={gt("Untitled document")}
+          title={gt`Untitled document`}
           onNewThread={startWithoutProject}
           onAddProject={addProject}
         />
