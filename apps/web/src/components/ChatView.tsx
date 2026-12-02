@@ -9,7 +9,6 @@ import {
 } from "./docsMode/DocsModeToolbar";
 import { useDocsChromePref } from "./docsMode/docsChromePrefs";
 import { DocsPageCounter } from "./docsMode/DocsPageCounter";
-import { DocsCommentsPanel } from "./docsMode/DocsCommentsPanel";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
@@ -942,7 +941,6 @@ export default function ChatView(props: ChatViewProps) {
   const docsMode =
     useClientSettings((settings) => settings.workspaceLayout === "docs") && !embedded;
   const [docsViewing] = useDocsChromePref("viewing");
-  const [docsReadingNotesVisible] = useDocsChromePref("readingNotes");
   const { pinThread: pinDocsThread, confirmAndUnpinThread: unpinDocsThread } = useThreadActions();
   const [surfacePickerRequest, setSurfacePickerRequest] = useState<{
     threadKey: string | null;
@@ -4514,7 +4512,6 @@ export default function ChatView(props: ChatViewProps) {
         ) : null}
 
         {docsMode ? <DocsModeRuler /> : null}
-        {docsMode ? <DocsCommentsPanel /> : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           {docsMode ? <DocsModeVerticalRuler /> : null}
           <ThreadFindCanvas
@@ -4630,7 +4627,6 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   docsOutlineThreadId={docsMode && isServerThread ? activeThreadKey : null}
-                  docsReadingNotes={docsMode && docsReadingNotesVisible}
                   inlineComposer={
                     docsMode && docsViewing && !docsNeedsUser ? null : docsMode ? (
                       timelineEmpty && canOperateThread ? (

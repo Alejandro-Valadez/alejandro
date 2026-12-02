@@ -10,7 +10,6 @@ const DOCS_CHROME_DEFAULTS = {
   sidePanel: true,
   outline: true,
   menus: true,
-  readingNotes: true,
   viewing: false,
 } as const;
 

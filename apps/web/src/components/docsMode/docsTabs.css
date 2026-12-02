@@ -272,7 +272,7 @@
   width: min(
     248px,
     max(
-      0px,
+      160px,
       (
           100vw - var(--docs-side-panel-width, 0px) - var(--docs-paper-width, 816px) *
             var(--docs-zoom, 1)
@@ -285,26 +285,25 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
-:root[data-docs-comment-layout="margin"] [data-docs-floating-outline] > [data-docs-outline] {
-  /* Comments push the page up to ~160px left; leave that room so the outline never covers it. */
-  width: min(
-    248px,
-    max(
-      0px,
-      (
-          100vw - var(--docs-side-panel-width, 0px) - var(--docs-paper-width, 816px) *
-            var(--docs-zoom, 1)
-        ) /
-        2 - 208px
-    )
-  );
-}
 [data-docs-floating-outline] [data-docs-outline] ol {
   max-height: none;
   margin: 0 0 8px 21px;
   overflow: visible;
 }
-@media (max-width: 1180px) {
+/* Floating titles wrap to two lines so a narrow gap still shows words, not single letters. */
+[data-docs-floating-outline] [data-docs-outline] button {
+  display: -webkit-box;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 1280px) {
   [data-docs-floating-outline] > [data-docs-outline] {
     display: none;
   }

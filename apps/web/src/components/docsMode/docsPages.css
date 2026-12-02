@@ -9,7 +9,7 @@
 [data-docs-chat] .messages-timeline-scroll {
   --docs-page-edge: #dadce0;
   --docs-page-tile: var(--docs-paper-fit) calc(var(--docs-page-height) + var(--docs-page-gap));
-  --docs-page-x: calc(50% + var(--docs-page-shift, 0px));
+  --docs-page-x: 50%;
   background:
     linear-gradient(var(--docs-chrome), var(--docs-chrome)) 0 0 / 100% var(--docs-page-gap)
       no-repeat local,

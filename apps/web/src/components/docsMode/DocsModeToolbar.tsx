@@ -26,7 +26,6 @@ import {
   ListIcon,
   ListOrderedIcon,
   BotIcon,
-  MessageSquareTextIcon,
   UsersRoundIcon,
   VideoIcon,
   MenuIcon,
@@ -67,7 +66,6 @@ import {
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
-import { toggleDocsCommentsPanel, useDocsCommentsPanelOpen } from "./docsCommentsPanelStore";
 import type { RuntimeMode } from "@t3tools/contracts";
 import "./docsToolbar.css";
 import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
@@ -170,8 +168,6 @@ export function DocsModeToolbar({
   const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
   const [outlineVisible, setOutlineVisible] = useDocsChromePref("outline");
   const [menusVisible, setMenusVisible] = useDocsChromePref("menus");
-  const commentsOpen = useDocsCommentsPanelOpen();
-  const [readingNotesVisible, setReadingNotesVisible] = useDocsChromePref("readingNotes");
   const [viewing, setViewing] = useDocsChromePref("viewing");
   const [zoom, setZoom] = useDocsZoom();
   const [wordCountOpen, setWordCountOpen] = useState<{ words: number; messages: number } | null>(
@@ -269,12 +265,6 @@ export function DocsModeToolbar({
           label: gt`Show the menus`,
           checked: menusVisible,
           onChange: () => setMenusVisible(!menusVisible),
-        },
-        {
-          kind: "check",
-          label: gt`Show reading notes`,
-          checked: readingNotesVisible,
-          onChange: () => setReadingNotesVisible(!readingNotesVisible),
         },
         { kind: "separator", id: "view-history" },
         action(gt`Go back`, canGoBack ? () => navigateHistory("back") : undefined),
@@ -445,22 +435,6 @@ export function DocsModeToolbar({
                 <MenuIcon />
               </button>
               {panelControls}
-              <SharedTooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    data-docs-tool
-                    data-docs-title-icon
-                    aria-label={gt`Comments`}
-                    aria-pressed={commentsOpen}
-                    onClick={toggleDocsCommentsPanel}
-                  >
-                    <MessageSquareTextIcon />
-                  </button>
-                }
-                label={gt`Comments`}
-                side="bottom"
-              />
               <Menu>
                 <MenuTrigger data-docs-meet aria-label={gt`Workspace`}>
                   <VideoIcon />
