@@ -1,12 +1,12 @@
 import { observeResize } from "~/lib/observeResize";
 
-import { clearDocsPagePush, flowDocsPages } from "./docsPageFlow";
+import { clearDocsPagePush, flowDocsPages } from "./docsPageBreaks";
 
 /** Passes that move something, within one second, before the flow pauses to let layout settle. */
 const MAX_MOVING_PASSES = 24;
 
 /**
- * Keeps Docs page breaks between blocks (docsPageFlow.ts). It sits in the timeline's wrapper and
+ * Keeps Docs page breaks between blocks (docsPageBreaks.ts). It sits in the timeline's wrapper and
  * re-runs once per frame after rows mount, resize, or move, so a remounted list needs no wiring.
  */
 export function DocsPageFlow() {
