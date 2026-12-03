@@ -9,6 +9,7 @@ import {
 } from "./docsMode/DocsModeToolbar";
 import { useDocsChromePref } from "./docsMode/docsChromePrefs";
 import { DocsPageCounter } from "./docsMode/DocsPageCounter";
+import { DocsPageFlow } from "./docsMode/DocsPageFlow";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
@@ -4689,6 +4690,7 @@ export default function ChatView(props: ChatViewProps) {
               </WorkspaceMutationIdContext>
 
               {docsMode ? <DocsPageCounter /> : null}
+              {docsMode ? <DocsPageFlow /> : null}
               {showScrollToBottom && !isThreadFindActive && (
                 <ScrollToEndButton
                   bottom={docsMode ? 12 : scrollToEndClearance + 4}
