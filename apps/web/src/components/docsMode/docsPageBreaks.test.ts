@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { docsPagePush, type DocsPageGeometry } from "./docsPageFlow";
+import { docsPagePush, type DocsPageGeometry } from "./docsPageBreaks";
 
 // Pages at 10..1066, 1076..2132; text areas 10..1010 (first page) and 1132..2076.
 const page: DocsPageGeometry = { pageHeight: 1056, gap: 10, marginTop: 56, marginBottom: 56 };

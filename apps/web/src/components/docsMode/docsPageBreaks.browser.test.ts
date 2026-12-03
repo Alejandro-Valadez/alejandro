@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { clearDocsPagePush, DOCS_PAGE_MARGIN, flowDocsPages } from "./docsPageFlow";
+import { clearDocsPagePush, DOCS_PAGE_MARGIN, flowDocsPages } from "./docsPageBreaks";
 
 const PAGE = 1056;
 const GAP = 10;
