@@ -1928,6 +1928,10 @@ export default function ChatView(props: ChatViewProps) {
       }) as const,
   );
   const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
+  // Docs offers starter chips only on a blank page.
+  const timelineEmpty = isServerThread
+    ? serverVisibleTurnItems.length === 0
+    : draftTimelineEntries.length === 0;
   const readPromptHistory = createPromptHistoryReader({
     threadRef: isServerThread ? routeThreadDetailRef : null,
     entries: timelineEntries,

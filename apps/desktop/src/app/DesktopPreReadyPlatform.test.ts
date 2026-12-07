@@ -176,7 +176,7 @@ describe("DesktopPreReadyPlatform", () => {
               : [],
           );
           assert.include(
-            files.get("/xdg/com.t3tools.T3Code/open-url"),
+            files.get("/xdg/com.alejandro.App/open-url"),
             "app='/Applications/T3-Code-x86_64.AppImage'",
           );
         }),
