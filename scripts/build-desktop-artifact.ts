@@ -1065,8 +1065,9 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Fork: the Alejandro payload ships a few extra branded resources.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 120;
+// Fork: Alejandro builds on Windows, so afterPack adds the prepared server compile cache
+// (74 files on Nightly 5864) on top of upstream's ~67-file payload.
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 160;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
