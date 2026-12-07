@@ -63,7 +63,8 @@ describe("sidebar toggle shortcut", () => {
     const wrapper = screen.container.querySelector('[data-slot="sidebar-wrapper"]')!;
     expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed");
 
-    await userEvent.click(screen.getByRole("button", { name: "Page" }));
+    // The collapsed sidebar's restore handle covers this corner, so focus the page directly.
+    (screen.getByRole("button", { name: "Page" }).element() as HTMLElement).focus();
     await userEvent.keyboard("{Control>}b{/Control}");
     await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded"));
   });

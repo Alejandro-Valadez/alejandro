@@ -49,8 +49,10 @@ it("starting without a project moves focus to the newly mounted No project trigg
   using _scratchRpc = answerRpc(WS_METHODS.projectsEnsureScratch, () =>
     Effect.succeed({ projectId: scratchProjectId }),
   );
+  // The centered draft hero belongs to the standard layout; Docs shows a compact headline.
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    workspaceLayout: "standard",
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
 

@@ -1256,7 +1256,8 @@ describe("sidebar thread card layout", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    // The badge sits on the standard layout's cards; Docs tabs show only titles.
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workspaceLayout: "standard" });
     const proj = project("t3code");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
