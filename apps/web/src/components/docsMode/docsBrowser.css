@@ -1,0 +1,199 @@
+/* Chrome-style tabs and address bar above the Docs header (DocsBrowserChrome). */
+
+[data-docs-browser] {
+  margin: -14px -16px 14px;
+  background: #fff;
+  border-bottom: 1px solid #dadce0;
+  font:
+    12px/1.2 "Segoe UI",
+    system-ui,
+    var(--docs-font-family);
+}
+[data-docs-toolbar][data-docs-menus-hidden] > [data-docs-browser] {
+  margin-block: -8px 8px;
+}
+
+[data-docs-browser-tabs] {
+  display: flex;
+  align-items: flex-end;
+  height: max(40px, var(--native-titlebar-height, 0px));
+  padding-inline: calc(var(--workspace-controls-left, 0px) + 8px)
+    calc(var(--workspace-native-controls-inset, 0px) + 8px);
+  overflow: hidden;
+  background: #dfe3e8;
+  color: #1f1f1f;
+}
+[data-docs-browser-tab] {
+  position: relative;
+  display: flex;
+  flex: 0 1 220px;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-radius: 10px 10px 0 0;
+}
+[data-docs-browser-tab]:not([data-active]) + [data-docs-browser-tab]:not([data-active])::before {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 9px;
+  height: 16px;
+  border-inline-start: 1px solid #a6acb4;
+  content: "";
+}
+[data-docs-browser-tab][data-active] {
+  background: #fff;
+}
+[data-docs-browser-tab-title] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-docs-browser-tab-close] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #474747;
+}
+[data-docs-browser-new-tab],
+[data-docs-browser-tabs-end] svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 8px 8px;
+  color: #474747;
+}
+[data-docs-browser-tabs-end] {
+  margin-inline-start: auto;
+}
+
+[data-docs-favicon] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+[data-docs-favicon] [data-fill="blue"] {
+  fill: #4285f4;
+}
+[data-docs-favicon] [data-fill="light-blue"] {
+  fill: #a1c2fa;
+}
+[data-docs-favicon] [data-fill="green"] {
+  fill: #34a853;
+}
+[data-docs-favicon] [data-fill="red"] {
+  fill: #ea4335;
+}
+[data-docs-favicon] [data-fill="dark-red"] {
+  fill: #c5221f;
+}
+[data-docs-favicon] [data-fill="yellow"] {
+  fill: #fbbc04;
+}
+[data-docs-favicon] [data-fill="white"] {
+  fill: #fff;
+}
+[data-docs-favicon] [data-fill="navy"] {
+  fill: #00427c;
+}
+[data-docs-favicon] [data-fill="ink"] {
+  fill: #0b1a2b;
+}
+[data-docs-favicon] [data-fill="cyan"] {
+  fill: #4dd8ff;
+}
+[data-docs-favicon] [data-fill="ring-red"],
+[data-docs-favicon] [data-fill="ring-cyan"] {
+  fill: none;
+  stroke-width: 2.5;
+}
+[data-docs-favicon] [data-fill="ring-red"] {
+  stroke: #e72429;
+}
+[data-docs-favicon] [data-fill="ring-cyan"] {
+  stroke: #4dd8ff;
+}
+
+[data-docs-browser-toolbar] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px;
+  color: #474747;
+}
+[data-docs-browser-button] {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+button[data-docs-browser-button]:hover:not(:disabled) {
+  background: #eef0f2;
+}
+button[data-docs-browser-button]:disabled {
+  color: #b5b8bc;
+}
+[data-docs-browser-button] svg {
+  width: 18px;
+  height: 18px;
+}
+[data-docs-browser-omnibox] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+  margin-inline: 4px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #e9eef6;
+  font-size: 14px;
+}
+[data-docs-browser-omnibox] svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+[data-docs-browser-url] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #1f1f1f;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The native window buttons sit in the tab strip now, so the Docs rows need no inset. */
+:root.wco [data-docs-browser] ~ [data-docs-title-row] {
+  padding-inline: 4px;
+}
+:root.wco [data-docs-toolbar][data-docs-menus-hidden] [data-docs-browser] ~ [data-docs-format-bar] {
+  margin-inline: 0;
+}
+
+@media (min-width: 768px) {
+  :root:has([data-docs-toolbar] [data-docs-browser]) {
+    --docs-browser-height: calc(max(40px, var(--native-titlebar-height, 0px)) + 41px);
+    --docs-chrome-height: calc(121px + var(--docs-browser-height));
+  }
+  :root:has([data-docs-toolbar][data-docs-menus-hidden] [data-docs-browser]) {
+    --docs-chrome-height: calc(58px + var(--docs-browser-height));
+  }
+}
+@media (max-width: 767px) {
+  [data-docs-browser] {
+    display: none;
+  }
+}
+@media print {
+  [data-docs-browser] {
+    display: none;
+  }
+}

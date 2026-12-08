@@ -4432,6 +4432,7 @@ export default function ChatView(props: ChatViewProps) {
         {docsMode ? (
           <DocsModeToolbar
             title={chatHeader}
+            documentTitle={activeThread?.title}
             setHeader={setDocsHeader}
             inert={backgroundThread}
             setControlsHost={setDocsControlsHost}
