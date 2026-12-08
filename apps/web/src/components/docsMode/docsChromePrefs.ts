@@ -6,6 +6,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 export const DOCS_SIDEBAR_OPEN_STORAGE_KEY = "docs_thread_sidebar_open";
 
 const DOCS_CHROME_DEFAULTS = {
+  browser: true,
   ruler: true,
   sidePanel: true,
   outline: true,

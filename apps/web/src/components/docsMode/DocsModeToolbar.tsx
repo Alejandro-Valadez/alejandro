@@ -69,6 +69,7 @@ import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
 import type { RuntimeMode } from "@t3tools/contracts";
 import "./docsToolbar.css";
 import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
+import { DocsBrowserChrome } from "./DocsBrowserChrome";
 import { DocsFloatingOutline } from "./DocsThreadOutline";
 
 type DocsMenuEntry =
@@ -98,6 +99,7 @@ const action = (label: string, run: (() => void) | undefined): DocsMenuEntry => 
 
 export function DocsModeToolbar({
   title,
+  documentTitle,
   setHeader,
   inert,
   setControlsHost,
@@ -128,6 +130,8 @@ export function DocsModeToolbar({
   docsOutlineThreadId,
 }: {
   title: ReactNode;
+  /** Plain text for the browser tab; the rich `title` may be an editable field. */
+  documentTitle?: string | undefined;
   setHeader?: (node: HTMLElement | null) => void;
   inert?: boolean;
   setControlsHost?: (node: HTMLDivElement | null) => void;
@@ -164,6 +168,7 @@ export function DocsModeToolbar({
   const gt = useGT();
   const { toggleSidebar } = useSidebar();
   const sidebarVisible = useSidebarVisibility();
+  const [browserVisible, setBrowserVisible] = useDocsChromePref("browser");
   const [rulerVisible, setRulerVisible] = useDocsChromePref("ruler");
   const [sidePanelVisible, setSidePanelVisible] = useDocsChromePref("sidePanel");
   const [outlineVisible, setOutlineVisible] = useDocsChromePref("outline");
@@ -241,6 +246,12 @@ export function DocsModeToolbar({
           label: gt`Show tabs & outlines`,
           checked: sidebarVisible,
           onChange: toggleSidebar,
+        },
+        {
+          kind: "check",
+          label: gt`Show browser tabs`,
+          checked: browserVisible,
+          onChange: () => setBrowserVisible(!browserVisible),
         },
         {
           kind: "check",
@@ -343,6 +354,12 @@ export function DocsModeToolbar({
         ref={setHeader}
         inert={inert}
       >
+        {browserVisible ? (
+          <DocsBrowserChrome
+            documentTitle={documentTitle?.trim() || gt`Untitled document`}
+            threadKey={docsOutlineThreadId}
+          />
+        ) : null}
         {menusVisible ? (
           <div data-docs-title-row className="drag-region">
             <svg data-docs-icon viewBox="0 0 32 40" aria-hidden="true">
