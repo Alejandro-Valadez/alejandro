@@ -39,8 +39,11 @@ async function openBootstrapThread(codex: Record<string, unknown>) {
     providers: [codex, CLAUDE_PROVIDER],
     acceptCommands: true,
   });
+  // These tests find the model picker by the model's name. Docs moves the picker into its
+  // toolbar and labels it "Model", so run them on the standard layout.
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    workspaceLayout: "standard",
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   const router = getRouter(
