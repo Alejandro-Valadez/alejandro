@@ -46,6 +46,8 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    // Alejandro defaults to Docs, which moves search and New thread into its own header.
+    workspaceLayout: "standard",
   });
   stack.use(
     vi
