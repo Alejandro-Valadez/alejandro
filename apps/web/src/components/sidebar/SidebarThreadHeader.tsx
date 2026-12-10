@@ -95,7 +95,10 @@ export function SidebarThreadHeader({
   );
 
   return (
-    <div data-docs-sidebar-header={docsMode || undefined} className="isolate flex items-center gap-1">
+    <div
+      data-docs-sidebar-header={docsMode || undefined}
+      className="isolate flex items-center gap-1"
+    >
       {docsMode ? (
         <div data-docs-sidebar-name>
           <span>{gt`Document tabs`}</span>
