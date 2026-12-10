@@ -37,6 +37,7 @@ import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
@@ -201,6 +202,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -720,11 +722,25 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
+      // Instance ids are per-machine, so name the driver for the other side to match.
+      const sentProvider = Option.isNone(providerRegistry)
+        ? undefined
+        : (yield* providerRegistry.value.getProviders).find(
+            (provider) => provider.instanceId === thread.modelSelection.instanceId,
+          );
       const importArgs = {
         source: {
           environmentId: hereId,
           threadId,
           handoffId: handoff.handoffId,
+          ...(sentProvider === undefined
+            ? {}
+            : {
+                providerDriver: sentProvider.driver,
+                ...(sentProvider.displayName === undefined
+                  ? {}
+                  : { providerDisplayName: sentProvider.displayName }),
+              }),
         },
         projectId,
         title: thread.title,

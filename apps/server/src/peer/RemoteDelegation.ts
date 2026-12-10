@@ -48,6 +48,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { matchProviderInstance } from "../provider/providerInstanceMatch.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
@@ -236,6 +237,7 @@ const make = Effect.gen(function* () {
       readonly driverKind: ProviderDriverKind;
       readonly providerInstanceId: ProviderInstanceId | undefined;
       readonly inheritedInstanceId: ProviderInstanceId;
+      readonly inheritedDisplayName?: string | undefined;
     },
   ) {
     const { providers } = yield* forwarding.call(scope, RemoteCapabilitiesTool, environmentId, {});
@@ -254,10 +256,18 @@ const make = Effect.gen(function* () {
     const candidates = providers.filter(
       (provider) => provider.driverKind === requested.driverKind && provider.canRunChildTask,
     );
-    const chosen =
-      candidates.find(
-        (provider) => provider.providerInstanceId === requested.inheritedInstanceId,
-      ) ?? candidates[0];
+    const chosen = matchProviderInstance(
+      candidates.map((provider) => ({
+        ...provider,
+        instanceId: provider.providerInstanceId,
+        driver: provider.driverKind,
+      })),
+      {
+        instanceId: requested.inheritedInstanceId,
+        driver: requested.driverKind,
+        displayName: requested.inheritedDisplayName,
+      },
+    );
     if (chosen === undefined) {
       return yield* new OrchestratorMcpFailure({
         code: "provider_unavailable",
@@ -306,16 +316,25 @@ const make = Effect.gen(function* () {
       // The provider and model inherit as they do for a task here. Another
       // provider there has no model to inherit, so the caller names one.
       const inherited = parent.thread.modelSelection;
+      // Instance ids are per-machine, so an inherited one maps to its driver's instance there.
+      const inheritedProvider =
+        target.driverKind === undefined && target.providerInstanceId === undefined
+          ? (yield* providerRegistry.getProviders).find(
+              (provider) => provider.instanceId === inherited.instanceId,
+            )
+          : undefined;
+      const driverKind = target.driverKind ?? inheritedProvider?.driver;
       const instanceId =
-        target.driverKind === undefined
+        driverKind === undefined
           ? (target.providerInstanceId ?? inherited.instanceId)
           : yield* resolveRemoteInstance(scope, target.environmentId, {
-              driverKind: target.driverKind,
+              driverKind,
               providerInstanceId: target.providerInstanceId,
               inheritedInstanceId: inherited.instanceId,
+              inheritedDisplayName: inheritedProvider?.displayName,
             });
-      const model =
-        target.model ?? (instanceId === inherited.instanceId ? inherited.model : undefined);
+      const inheritsModel = instanceId === inherited.instanceId || inheritedProvider !== undefined;
+      const model = target.model ?? (inheritsModel ? inherited.model : undefined);
       if (model === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: "target_required",
@@ -323,9 +342,7 @@ const make = Effect.gen(function* () {
         });
       }
       const inheritedOptions =
-        instanceId === inherited.instanceId && model === inherited.model
-          ? inherited.options
-          : undefined;
+        inheritsModel && model === inherited.model ? inherited.options : undefined;
       // Only full access may pick an agent's own mode there, and the other side cannot see
       // that this thread already runs in one. Below that the task starts in the agent's default.
       const options =

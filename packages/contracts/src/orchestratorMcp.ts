@@ -774,6 +774,9 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
     environmentId: EnvironmentId,
     threadId: ThreadId,
     handoffId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+    /** The sender's driver and name for `modelSelection.instanceId`, whose id may differ here. */
+    providerDriver: Schema.optional(ProviderDriverKind),
+    providerDisplayName: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
   }),
   projectId: ProjectId,
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
