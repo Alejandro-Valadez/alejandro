@@ -34,6 +34,7 @@ import * as Repositories from "../../../sourceControl/SourceControlRepositorySer
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import { matchProviderInstance } from "../../../provider/providerInstanceMatch.ts";
 import * as DateTime from "effect/DateTime";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
@@ -644,8 +645,20 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             : yield* projectWorktreePath(project.workspaceRoot, input.worktreePath);
         const cwd = worktreePath ?? project.workspaceRoot;
         const registry = yield* ProviderRegistry.ProviderRegistry;
-        const { instanceId, options } = input.modelSelection;
         let providers = yield* registry.getProviders;
+        const matched = matchProviderInstance(
+          providers.filter((candidate) => candidate.enabled),
+          {
+            instanceId: input.modelSelection.instanceId,
+            driver: input.source.providerDriver,
+            displayName: input.source.providerDisplayName,
+          },
+        );
+        const modelSelection =
+          matched === undefined || matched.instanceId === input.modelSelection.instanceId
+            ? input.modelSelection
+            : { ...input.modelSelection, instanceId: matched.instanceId };
+        const { instanceId, options } = modelSelection;
         const workspaceSnapshot = providers
           .find((candidate) => candidate.instanceId === instanceId)
           ?.workspaceSnapshots?.find((snapshot) => snapshot.cwd === cwd);
@@ -658,13 +671,13 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
         yield* refuseAgentModePick({
           callerRuntimeMode: runtimeMode,
-          picked: input.modelSelection.options,
+          picked: modelSelection.options,
           descriptors: providerOptionDescriptors(provider),
           held: undefined,
         });
         // A mode this provider does not offer steps down, so the thread shows what it runs in.
         const offeredMode = yield* resolveRuntimeMode(runtimeMode, undefined, {
-          modelSelection: input.modelSelection,
+          modelSelection,
           supportedRuntimeModes: provider?.supportedRuntimeModes,
         });
         const imports = yield* ThreadImportService.ThreadImportService;
@@ -687,6 +700,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return yield* imports
           .importThread({
             ...moved,
+            modelSelection,
             ...(scope.threadGroups === true && group !== undefined ? { group } : {}),
             ...(worktreePath === undefined ? {} : { worktreePath }),
             runtimeMode: offeredMode,
