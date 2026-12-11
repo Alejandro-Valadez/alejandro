@@ -130,6 +130,10 @@ If the other machine has one of these subagent branches checked out at a differe
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
 
+To move a finished conversation without starting an agent there, turn off **Continue working after the move**. This mode refuses conversations that exceed the history transfer limit instead of shortening them. The original thread remains read-only on its source machine. Tool activity, uploaded attachments, and subagent threads are not a full archive of the original timeline; keep a backup of the source before migrating older work.
+
+In **Settings → Environments**, open a machine's menu and select **Default for new chats**. New chat buttons, shortcuts, and chats without a project use that machine; explicitly choosing another destination still works. The choice is saved on each client. Clear it to use the usual destination selection.
+
 ### Borrow an idle linked machine
 
 In **Settings → Maintenance**, select the laptop and enable **Lend this machine when idle**. Select the agentbox and enable **Borrow idle linked machines**. Both machines need this version of Alejandro and a working link. Keep the laptop's desktop app running so it can report activity and power state.

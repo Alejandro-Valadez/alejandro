@@ -13929,5 +13929,9 @@
   "133c85201bcbbd61": "Files are already at the destination; move only the conversation.",
   "200fab0f6c8407fb": "Move only the conversation",
   "056f2f1ec75fa674": "Only the conversation moves. Files at the destination stay unchanged. This copy becomes read-only.",
-  "311a50af4fb5707c": "Files are already at the destination; move only the conversation."
+  "311a50af4fb5707c": "Files are already at the destination; move only the conversation.",
+  "6f85b1476095c970": "Default for new chats",
+  "b7e19c47d44da9c8": "Start new chats on this machine unless you choose another.",
+  "8ec3e74218e504a7": "Continue working after the move",
+  "1c33e6537cd3e95a": "Continue working after the move"
 }

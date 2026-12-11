@@ -45,7 +45,14 @@ import {
 } from "./ConnectionDiagnosisDetails";
 import { usePreparedConnection } from "~/state/session";
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -72,7 +79,11 @@ import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/st
 import { APP_VERSION } from "~/branding";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import {
+  persistClientSettingsPatch,
+  useClientSettings,
+  useUpdateEnvironmentSettings,
+} from "~/hooks/useSettings";
 import { serverEnvironment } from "~/state/server";
 import {
   OutdatedServerUpdateAction,
@@ -176,6 +187,9 @@ export function SavedBackendListRow({
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const environmentId = environment.environmentId;
+  const defaultEnvironmentId = useClientSettings(
+    (settings) => settings.defaultNewThreadEnvironmentId,
+  );
   const unsupported = environment.connection.phase === "unsupported";
   const blocked = unsupported && !hasSavedBearerRoute(environment.entry);
   const enabled = environment.entry.enabled && !unsupported;
@@ -354,6 +368,11 @@ export function SavedBackendListRow({
       }
       below={
         <>
+          {defaultEnvironmentId === environmentId ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <T>Default for new chats</T>
+            </p>
+          ) : null}
           {diagnosis ? (
             <ConnectionDiagnosisSummary
               diagnosis={diagnosis}
@@ -493,6 +512,16 @@ export function SavedBackendListRow({
           <EllipsisIcon className="size-3.5" />
         </MenuTrigger>
         <MenuPopup align="end">
+          <MenuCheckboxItem
+            checked={defaultEnvironmentId === environmentId}
+            onCheckedChange={(checked) =>
+              void persistClientSettingsPatch({
+                defaultNewThreadEnvironmentId: checked ? environmentId : null,
+              })
+            }
+          >
+            <T>Default for new chats</T>
+          </MenuCheckboxItem>
           <MenuItem onClick={() => onSetPinned(environmentId, !environment.pinned)}>
             {environment.pinned ? <PinOffIcon /> : <PinIcon />}
             {environment.pinned

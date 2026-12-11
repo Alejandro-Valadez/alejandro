@@ -23447,5 +23447,7 @@
   "3c0251c48f1b09b1": "Abrir guia",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "056f2f1ec75fa674": "Apenas a conversa é movida. Os arquivos no destino permanecem inalterados. Esta cópia passa a ser somente leitura.",
-  "311a50af4fb5707c": "Os arquivos já estão no destino; mover apenas a conversa."
+  "311a50af4fb5707c": "Os arquivos já estão no destino; mover apenas a conversa.",
+  "1c33e6537cd3e95a": "Continuar trabalhando após a transferência",
+  "870000fb61a4a0c0": "Padrão para novos chats"
 }

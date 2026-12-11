@@ -19,6 +19,7 @@ export const SCRATCH_PROJECT_TITLE = "No project";
 const SCRATCH_PROJECT_SCOPE_KEY = "\0no-project";
 
 export interface ProjectGroupingSettings {
+  readonly defaultNewThreadEnvironmentId?: EnvironmentId | null;
   readonly sidebarProjectGroupingMode: SidebarProjectGroupingMode;
   readonly sidebarProjectGroupingOverrides: Record<string, SidebarProjectGroupingMode>;
 }
@@ -27,6 +28,7 @@ export type ProjectGroupingMode = SidebarProjectGroupingMode;
 
 export function selectProjectGroupingSettings(settings: ClientSettings): ProjectGroupingSettings {
   return {
+    defaultNewThreadEnvironmentId: settings.defaultNewThreadEnvironmentId,
     sidebarProjectGroupingMode: settings.sidebarProjectGroupingMode,
     sidebarProjectGroupingOverrides: settings.sidebarProjectGroupingOverrides,
   };
@@ -516,7 +518,8 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
     }
   }
 
-  const preferredEnvironmentId = input.preferredEnvironmentId ?? null;
+  const preferredEnvironmentId =
+    input.settings.defaultNewThreadEnvironmentId ?? input.preferredEnvironmentId ?? null;
   return Array.from(groupedMembers, ([key, entries]) => {
     const members: ProjectGroupMember<TProject>[] = entries.map(
       ({ physicalProjectKey, winner }) => ({

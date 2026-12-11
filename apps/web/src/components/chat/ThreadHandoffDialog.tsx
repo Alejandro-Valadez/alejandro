@@ -53,6 +53,7 @@ function ThreadHandoffDialog({
   const gt = useGT();
   const machines = useEnvironmentMachines();
   const [conversationOnly, setConversationOnly] = useState(false);
+  const [continueOnDestination, setContinueOnDestination] = useState(true);
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
       environmentId: threadRef.environmentId,
@@ -81,6 +82,7 @@ function ThreadHandoffDialog({
       input: {
         threadId: threadRef.threadId,
         conversationOnly,
+        continueOnDestination,
         environmentId: chosen.environmentId,
         ...(projectId === undefined ? {} : { projectId }),
       },
@@ -180,6 +182,13 @@ function ThreadHandoffDialog({
               onCheckedChange={(value) => setConversationOnly(value === true)}
             />
             <T>Files are already at the destination; move only the conversation.</T>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={continueOnDestination}
+              onCheckedChange={(value) => setContinueOnDestination(value === true)}
+            />
+            <T>Continue working after the move</T>
           </label>
           {project.picker}
         </DialogPanel>

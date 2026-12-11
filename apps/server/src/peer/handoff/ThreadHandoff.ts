@@ -98,6 +98,7 @@ export class ThreadHandoff extends Context.Service<
       readonly projectId?: ProjectId | undefined;
       readonly turnItemId?: TurnItemId | undefined;
       readonly conversationOnly?: boolean | undefined;
+      readonly continueOnDestination?: boolean | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
      * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
@@ -489,47 +490,17 @@ const make = Effect.gen(function* () {
     return reportMessages(summary, [...sections, ...missing, ...inventory]);
   };
 
-  const conversation = (threadId: ThreadId, reports: ReadonlyArray<string>) =>
-    threads
+  const conversation = Effect.fn("ThreadHandoff.conversation")(function* (
+    threadId: ThreadId,
+    reports: ReadonlyArray<string>,
+    requireComplete: boolean,
+  ) {
+    const records = yield* threads
       .getThreadRecords(threadId, ["messages"], {
         messageRoles: ["user", "assistant"],
-        recentMessageLimit: 2_000,
+        recentMessageLimit: requireComplete ? 2_001 : 2_000,
       })
       .pipe(
-        Effect.flatMap((records) =>
-          DateTime.now.pipe(
-            Effect.map((now) => {
-              const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
-                role: "assistant",
-                text,
-                createdAt: DateTime.formatIso(now),
-              }));
-              let bytes = messages.reduce(
-                (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
-                0,
-              );
-              for (const message of records.messages.toReversed()) {
-                if (messages.length === 2_000) break;
-                if (
-                  message.streaming ||
-                  message.notification !== undefined ||
-                  message.delegatedCompletion !== undefined ||
-                  message.text.trim() === ""
-                )
-                  continue;
-                const imported = {
-                  role: message.role === "user" ? ("user" as const) : ("assistant" as const),
-                  text: message.text.slice(0, 200_000),
-                  createdAt: DateTime.formatIso(message.createdAt),
-                };
-                bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
-                if (bytes > 4 * 1024 * 1024) break;
-                messages.push(imported);
-              }
-              return messages.reverse();
-            }),
-          ),
-        ),
         Effect.mapError(
           (cause) =>
             new ThreadHandoffError({
@@ -539,6 +510,49 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+    const tooLarge = () =>
+      new ThreadHandoffError({
+        reason: "refused",
+        message:
+          "This conversation exceeds the move's history limit. Keep a complete archive before moving it.",
+      });
+    if (requireComplete && records.messages.length > 2_000) return yield* tooLarge();
+    const now = yield* DateTime.now;
+    const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
+      role: "assistant",
+      text,
+      createdAt: DateTime.formatIso(now),
+    }));
+    let bytes = messages.reduce(
+      (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
+      0,
+    );
+    for (const message of records.messages.toReversed()) {
+      if (
+        message.streaming ||
+        message.notification !== undefined ||
+        message.delegatedCompletion !== undefined ||
+        message.text.trim() === ""
+      )
+        continue;
+      if (messages.length === 2_000 || (requireComplete && message.text.length > 200_000)) {
+        if (requireComplete) return yield* tooLarge();
+        break;
+      }
+      const imported = {
+        role: message.role === "user" ? ("user" as const) : ("assistant" as const),
+        text: message.text.slice(0, 200_000),
+        createdAt: DateTime.formatIso(message.createdAt),
+      };
+      bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
+      if (bytes > 4 * 1024 * 1024) {
+        if (requireComplete) return yield* tooLarge();
+        break;
+      }
+      messages.push(imported);
+    }
+    return messages.reverse();
+  });
 
   /** Uploads the bundle there through its signed upload route. */
   const upload = Effect.fn("ThreadHandoff.upload")(function* (
@@ -758,8 +772,16 @@ const make = Effect.gen(function* () {
         modelSelection: thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
-        messages: yield* conversation(threadId, subagentReports(subagents, extras)),
-        continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+        messages: yield* conversation(
+          threadId,
+          subagentReports(subagents, extras),
+          handoff.continueOnDestination === false,
+        ),
+        ...(handoff.continueOnDestination === false
+          ? {}
+          : {
+              continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+            }),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
@@ -1138,6 +1160,7 @@ const make = Effect.gen(function* () {
         label: link.label,
         projectId,
         ...(input.conversationOnly === true ? { conversationOnly: true } : {}),
+        ...(input.continueOnDestination === false ? { continueOnDestination: false } : {}),
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),

@@ -3416,6 +3416,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : null;
 
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
+    if (newThreadContext.defaultNewThreadEnvironmentId && !event?.shiftKey) {
+      if (isMobile) setOpenMobile(false);
+      void startNewThreadFromContext({
+        ...newThreadContext,
+        activeThread: newThreadContext.activeThread ?? undefined,
+      }).then((started) => {
+        if (!started) openCommandPalette({ open: "new-thread-in" });
+      });
+      return;
+    }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
       // The folder sidebar's header button always opens the picker.
@@ -3439,6 +3449,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       void startNewThreadFromContext({
         activeDraftThread: newThreadContext.activeDraftThread,
         activeThread: newThreadContext.activeThread ?? undefined,
+        defaultNewThreadEnvironmentId: newThreadContext.defaultNewThreadEnvironmentId,
         defaultProjectRef: newThreadContext.defaultProjectRef,
         handleNewThread,
       }).then((started) => {

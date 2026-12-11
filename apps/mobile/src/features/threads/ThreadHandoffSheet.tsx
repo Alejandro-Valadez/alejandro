@@ -39,6 +39,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [conversationOnly, setConversationOnly] = useState(false);
+  const [continueOnDestination, setContinueOnDestination] = useState(true);
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({ environmentId, input: { threadId, conversationOnly } }),
   );
@@ -59,6 +60,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       input: {
         threadId,
         conversationOnly,
+        continueOnDestination,
         environmentId: target,
         ...(projectId === undefined ? {} : { projectId }),
       },
@@ -157,6 +159,17 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           onValueChange={setConversationOnly}
           disabled={starting !== null}
           accessibilityLabel={gt`Move only the conversation`}
+        />
+      </View>
+      <View className="flex-row items-center gap-3 py-3">
+        <Text className="flex-1 text-sm text-foreground">
+          <T>Continue working after the move</T>
+        </Text>
+        <ThemedSwitch
+          value={continueOnDestination}
+          onValueChange={setContinueOnDestination}
+          disabled={starting !== null}
+          accessibilityLabel={gt`Continue working after the move`}
         />
       </View>
       {project.picker}

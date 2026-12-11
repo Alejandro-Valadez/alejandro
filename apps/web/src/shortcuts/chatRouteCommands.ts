@@ -58,6 +58,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         ([environmentId, presentation]) => ({ ...presentation, environmentId }),
       ),
     primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
+    defaultEnvironmentId: () => getClientSettings().defaultNewThreadEnvironmentId,
     registry: appAtomRegistry,
     handleNewThread,
   });
@@ -95,11 +96,16 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     return {
       activeDraftThread,
       activeThread: activeThread ?? undefined,
+      defaultNewThreadEnvironmentId: getClientSettings().defaultNewThreadEnvironmentId,
       defaultProjectRef: resolveDefaultProjectRef(
         readProjects(),
         useUiStateStore.getState().projectOrder,
         lastUsedProjectKey,
-        appAtomRegistry.get(defaultProjectFallbackReadyAtom(lastUsedProjectKey)),
+        appAtomRegistry.get(
+          defaultProjectFallbackReadyAtom(
+            getClientSettings().defaultNewThreadEnvironmentId ? null : lastUsedProjectKey,
+          ),
+        ),
         selectProjectGroupingSettings(getClientSettings()),
       ),
       handleNewThread,
@@ -154,6 +160,10 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       "chat.new": (event) => {
         const groups = readProjectGroups();
         const settings = getClientSettings();
+        if (settings.defaultNewThreadEnvironmentId !== null) {
+          startNewLocal(event);
+          return;
+        }
         const scopeKeys = resolveSidebarProjectScopeKeys({
           groups,
           keys: useUiStateStore.getState().sidebarProjectScopeKeys,

@@ -41,6 +41,7 @@ export function ThreadHandoffSheet() {
   const params = useRoute().params as DetailRoutes["ThreadHandoff"];
   const { environmentId, threadId } = params;
   const [conversationOnly, setConversationOnly] = useState(false);
+  const [continueOnDestination, setContinueOnDestination] = useState(true);
   const targets = useAtomValue(
     threadHandoffEnvironment.options({ environmentId, input: { threadId, conversationOnly } }),
   );
@@ -69,6 +70,7 @@ export function ThreadHandoffSheet() {
         input: {
           threadId,
           conversationOnly,
+          continueOnDestination,
           environmentId: target,
           ...(projectId === undefined ? {} : { projectId }),
         },
@@ -181,6 +183,12 @@ export function ThreadHandoffSheet() {
         title={m(msg("Files are already at the destination; move only the conversation."))}
         value={conversationOnly}
         onChange={setConversationOnly}
+        disabled={starting !== null}
+      />
+      <ToggleRow
+        title={m(msg("Continue working after the move"))}
+        value={continueOnDestination}
+        onChange={setContinueOnDestination}
         disabled={starting !== null}
       />
       {project.picker}

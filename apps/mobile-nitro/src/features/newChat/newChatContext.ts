@@ -98,6 +98,10 @@ function useWorktreeRepositoryChoices(project: EnvironmentProject | null): {
 export function useNewChatContext(draft: NewChatDraft) {
   const m = useMessages();
   const useLastProject = useAtomValue(preferencesAtom, (p) => p.useLastProjectForNewThreads);
+  const defaultEnvironmentId = useAtomValue(
+    preferencesAtom,
+    (p) => p.defaultNewThreadEnvironmentId,
+  );
   const projectGroupingMode = useAtomValue(preferencesAtom, (p) => p.projectGroupingMode);
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const targets = useAtomValue(newChatTargetsAtom);
@@ -108,10 +112,11 @@ export function useNewChatContext(draft: NewChatDraft) {
     return entry !== undefined ? [entry] : [];
   });
   const target =
-    (draft.environmentId !== null ? targetById.get(draft.environmentId) : undefined) ??
-    defaultTargets.find((entry) => entry.connected) ??
-    defaultTargets[0] ??
-    null;
+    draft.environmentId !== null
+      ? (targetById.get(draft.environmentId) ?? null)
+      : defaultEnvironmentId !== null
+        ? (targetById.get(defaultEnvironmentId) ?? null)
+        : (defaultTargets.find((entry) => entry.connected) ?? defaultTargets[0] ?? null);
   const environmentId = target?.environmentId ?? null;
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const environmentAllProjects = allProjects.filter(

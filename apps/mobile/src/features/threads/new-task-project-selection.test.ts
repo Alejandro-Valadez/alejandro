@@ -155,6 +155,7 @@ describe("newTaskDestination", () => {
 
   function destination(options: {
     readonly useLastProject: boolean | undefined;
+    readonly defaultEnvironmentId?: EnvironmentId | null;
     readonly projects: ReadonlyArray<EnvironmentProject>;
     readonly current?: EnvironmentProject;
     readonly filtered?: EnvironmentProject;
@@ -164,6 +165,7 @@ describe("newTaskDestination", () => {
       projects: options.projects,
       requestId: "request",
       useLastProject: options.useLastProject,
+      defaultEnvironmentId: options.defaultEnvironmentId,
       currentProject: options.current && {
         environmentId: options.current.environmentId,
         projectId: options.current.id,
@@ -178,6 +180,25 @@ describe("newTaskDestination", () => {
 
   it("starts in the current thread's project ahead of the filtered and remembered ones", () => {
     const projects = [makeProject("remembered"), makeProject("current", "other-environment")];
+    expect(
+      destination({
+        useLastProject: true,
+        projects,
+        current: projects[1],
+        defaultEnvironmentId: EnvironmentId.make("environment"),
+        last: { environmentId: "environment", projectId: "remembered" },
+      }),
+    ).toEqual({
+      draft: { requestId: "request", environmentId: "environment", projectId: "remembered" },
+    });
+    expect(
+      destination({
+        useLastProject: true,
+        projects: [projects[1]!],
+        current: projects[1],
+        defaultEnvironmentId: EnvironmentId.make("environment"),
+      }),
+    ).toEqual({ draft: { requestId: "request", environmentId: "environment" } });
     expect(
       destination({
         useLastProject: true,

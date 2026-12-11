@@ -50,7 +50,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as LendingPolicy from "../background/LendingPolicy.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import { matchProviderInstance } from "../provider/providerInstanceMatch.ts";
+import { matchProviderInstance } from "@t3tools/shared/providerInstanceMatch";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";

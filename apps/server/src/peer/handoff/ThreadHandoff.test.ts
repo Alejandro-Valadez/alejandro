@@ -46,6 +46,7 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
+import { importedMessageEvents } from "../../orchestration-v2/importedHistory.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import {
@@ -788,9 +789,14 @@ it.live("a thread whose subagents were stopped moves with their task and their w
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live.each([false, true])(
-  "a plain folder moves only with explicit conversation-only consent (%s)",
-  (conversationOnly) =>
+it.live.each([
+  { conversationOnly: false, continueOnDestination: true, oversized: false },
+  { conversationOnly: true, continueOnDestination: true, oversized: false },
+  { conversationOnly: true, continueOnDestination: false, oversized: false },
+  { conversationOnly: true, continueOnDestination: false, oversized: true },
+])(
+  "a plain folder moves only with consent ($conversationOnly), continuing: $continueOnDestination, oversized: $oversized",
+  ({ conversationOnly, continueOnDestination, oversized }) =>
     Effect.scoped(
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -807,6 +813,20 @@ it.live.each([false, true])(
         const a = yield* makeLaptop(laptopFolder, turns);
         yield* linkTo(a.links, b, "full-access");
         yield* seedThread(a, laptopFolder);
+        if (oversized) {
+          yield* a.sink.write({
+            events: importedMessageEvents({
+              prefix: "history-limit-test",
+              threadId,
+              index: 10,
+              message: {
+                role: "assistant",
+                text: "x".repeat(200_001),
+                createdAt: "2026-12-10T00:00:00.000Z",
+              },
+            }),
+          });
+        }
 
         // Normal moves still require their files; conversation-only moves require a project choice.
         expect(yield* a.handoff.options(threadId, conversationOnly)).toEqual([
@@ -833,9 +853,18 @@ it.live.each([false, true])(
             environmentId: box.environmentId,
             projectId: ProjectId.make("project:box"),
             conversationOnly,
+            continueOnDestination,
           }),
         );
         const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        if (oversized) {
+          expect(started._tag).toBe("Failure");
+          expect(moved?.state).not.toBe("departed");
+          const source = yield* a.orchestrator.getThreadProjection(threadId);
+          expect(source.messages.some((message) => message.text.length === 200_001)).toBe(true);
+          expect((yield* b.orchestrator.getShellSnapshot()).threads).toHaveLength(0);
+          return;
+        }
         if (!conversationOnly) {
           expect(started._tag).toBe("Failure");
           expect(moved?.state).not.toBe("departed");
@@ -843,7 +872,10 @@ it.live.each([false, true])(
         }
         expect(started._tag).toBe("Success");
         if (moved?.state !== "departed") throw new Error("Expected conversation to move");
-        const there = yield* idle(b.orchestrator, moved.threadId);
+        const there = continueOnDestination
+          ? yield* idle(b.orchestrator, moved.threadId)
+          : yield* b.orchestrator.getThreadProjection(moved.threadId);
+        if (!continueOnDestination) expect(there.runs).toEqual([]);
         expect(there.messages.some((message) => message.text.includes("LAPTOP_QUESTION"))).toBe(
           true,
         );

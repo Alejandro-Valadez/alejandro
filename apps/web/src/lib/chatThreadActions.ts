@@ -34,6 +34,7 @@ export interface ChatThreadActionContext {
   readonly activeDraftThread: ThreadContextLike | null;
   readonly activeThread: ThreadContextLike | undefined;
   readonly defaultProjectRef: ScopedProjectRef | null;
+  readonly defaultNewThreadEnvironmentId?: EnvironmentId | null;
   readonly handleNewThread: NewThreadHandler;
 }
 
@@ -104,7 +105,11 @@ export function resolveThreadActionProjectRef(
 export async function startNewThreadFromContext(
   context: ChatThreadActionContext,
 ): Promise<boolean> {
-  const projectRef = resolveThreadActionProjectRef(context);
+  const projectRef = context.defaultNewThreadEnvironmentId
+    ? context.defaultProjectRef?.environmentId === context.defaultNewThreadEnvironmentId
+      ? context.defaultProjectRef
+      : null
+    : resolveThreadActionProjectRef(context);
   if (!projectRef) {
     return false;
   }

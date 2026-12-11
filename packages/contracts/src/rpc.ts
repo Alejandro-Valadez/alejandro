@@ -1055,6 +1055,7 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     environmentId: EnvironmentId,
     projectId: Schema.optional(ProjectId),
     conversationOnly: Schema.optional(Schema.Boolean),
+    continueOnDestination: Schema.optional(Schema.Boolean),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
   }),

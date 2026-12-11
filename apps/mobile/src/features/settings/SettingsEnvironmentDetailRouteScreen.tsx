@@ -26,6 +26,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
@@ -60,6 +61,12 @@ export function SettingsEnvironmentDetailRouteScreen({
 
 function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const defaultEnvironmentId = AsyncResult.getOrElse(
+    preferences,
+    () => null,
+  )?.defaultNewThreadEnvironmentId;
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   const messages = useMessages();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -231,6 +238,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 onSetEnabled={connections.onSetEnvironmentEnabled}
                 onSetPinned={connections.onSetEnvironmentPinned}
                 onUpdate={connections.onUpdateEnvironment}
+              />
+              <SettingsSwitchRow
+                icon="square.and.pencil"
+                label={gt`Default for new chats`}
+                subtitle={gt`Start new chats on this machine unless you choose another.`}
+                value={defaultEnvironmentId === environmentId}
+                onValueChange={(value) =>
+                  void savePreferences({
+                    defaultNewThreadEnvironmentId: value ? environmentId : null,
+                  })
+                }
               />
               <SettingsSwitchRow
                 icon="pin"
