@@ -58,6 +58,10 @@ const LFS_DOWNLOAD_GUIDANCE =
 
 type HandoffState = OrchestrationV2ThreadHandoff["state"];
 
+/** Bytes one message adds to the import request, counted as the wire sends it. */
+const importedMessageBytes = (message: OrchestratorMcpImportedMessage) =>
+  Buffer.byteLength(JSON.stringify(message)) + 1;
+
 /**
  * Moves a thread to a linked environment with its conversation and git work. One copy stays
  * live: this one takes no turns while moving and only reads once moved; a failed move releases
@@ -523,10 +527,7 @@ const make = Effect.gen(function* () {
       text,
       createdAt: DateTime.formatIso(now),
     }));
-    let bytes = messages.reduce(
-      (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
-      0,
-    );
+    let bytes = messages.reduce((sum, message) => sum + importedMessageBytes(message), 0);
     for (const message of records.messages.toReversed()) {
       if (
         message.streaming ||
@@ -544,7 +545,7 @@ const make = Effect.gen(function* () {
         text: message.text.slice(0, 200_000),
         createdAt: DateTime.formatIso(message.createdAt),
       };
-      bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
+      bytes += importedMessageBytes(imported);
       if (bytes > 4 * 1024 * 1024) {
         if (requireComplete) return yield* tooLarge();
         break;

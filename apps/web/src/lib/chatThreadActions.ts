@@ -34,7 +34,7 @@ export interface ChatThreadActionContext {
   readonly activeDraftThread: ThreadContextLike | null;
   readonly activeThread: ThreadContextLike | undefined;
   readonly defaultProjectRef: ScopedProjectRef | null;
-  readonly defaultNewThreadEnvironmentId?: EnvironmentId | null;
+  readonly defaultNewThreadEnvironmentId?: EnvironmentId | null | undefined;
   readonly handleNewThread: NewThreadHandler;
 }
 
