@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - This standalone release command only verifies and moves local files.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- This standalone release command only verifies and moves local files.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
