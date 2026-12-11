@@ -116,7 +116,7 @@ If you choose a machine this app is connected to and it still needs a link, you 
 
 The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. If the thread's branch is already checked out on the other machine, that checkout is left alone and the new worktree starts without a branch, on the thread's commit. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
-If the other machine's branch is not checked out there and has commits this one lacks, the move is refused and nothing changes on either side. A thread whose folder is not a Git repository with at least one commit cannot move.
+If the other machine's branch is not checked out there and has commits this one lacks, the move is refused and nothing changes on either side. A normal move needs a Git repository with at least one commit. If the files are already on the other machine, open **Continue on another machine** from the thread menu, enable **Files are already at the destination; move only the conversation**, and choose its destination project. This also works for plain folders and projects larger than the transfer limit. It does not copy, merge, or verify files; the destination folder is used as it stands.
 
 Update T3 Code on both machines before moving a thread with Git LFS files or subagent branches. Stage any renames, copies or deletions of LFS files before moving. Commit and push new or changed LFS content first. LFS files inside a submodule cannot move.
 
@@ -129,6 +129,14 @@ If a subagent’s separate checkout has only pushed commits that the thread’s 
 If the other machine has one of these subagent branches checked out at a different commit, the move is refused. Switch that worktree to another branch before you try again.
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
+
+### Borrow an idle linked machine
+
+In **Settings → Maintenance**, select the laptop and enable **Lend this machine when idle**. Select the agentbox and enable **Borrow idle linked machines**. Both machines need this version of Alejandro and a working link. Keep the laptop's desktop app running so it can report activity and power state.
+
+The defaults require AC power and 10 minutes idle, and exclude Monday–Friday, 8:00 a.m.–3:30 p.m. in America/Chicago. Borrowed runs are interrupted when you return, unplug, or lending becomes unavailable; detection can take about 20 seconds. The agentbox receives the interrupted task's result so you can decide how to continue.
+
+Automatic borrowing applies to delegated tasks that do not name a machine, project, provider instance, or separate worktree. It requires clean project folders at the same commit on both machines. Work stays local if those conditions do not hold. Files changed by borrowed work remain on the laptop; this does not synchronize folders or move an already running chat.
 
 ## Manage or revoke access
 

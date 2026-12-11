@@ -70,6 +70,7 @@ export class ThreadHandoff extends Context.Service<
     /** Where the thread can go: linked environments with a project of its repository. */
     readonly options: (
       threadId: ThreadId,
+      conversationOnly?: boolean,
     ) => Effect.Effect<ReadonlyArray<ThreadHandoffOption>, ThreadHandoffError>;
     /**
      * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
@@ -96,6 +97,7 @@ export class ThreadHandoff extends Context.Service<
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
       readonly turnItemId?: TurnItemId | undefined;
+      readonly conversationOnly?: boolean | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
      * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
@@ -315,6 +317,7 @@ const make = Effect.gen(function* () {
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
     projectId: ProjectId,
+    conversationOnly = false,
   ) {
     const here = yield* projects.getById(projectId).pipe(
       Effect.map(Option.getOrUndefined),
@@ -325,7 +328,7 @@ const make = Effect.gen(function* () {
       here === undefined
         ? undefined
         : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
-    if (key === undefined) {
+    if (key === undefined && !conversationOnly) {
       return {
         projectId: null,
         projectSelectionRequired: true,
@@ -346,13 +349,21 @@ const make = Effect.gen(function* () {
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
-        if (repositoryIdentity?.canonicalKey === key) {
+        if (conversationOnly || repositoryIdentity?.canonicalKey === key) {
           matchesById.set(id, { id, title, workspaceRoot });
         }
       }
       cursor = page.nextCursor;
     }
     const matches = [...matchesById.values()];
+    if (conversationOnly) {
+      return {
+        projectId: null,
+        projectSelectionRequired: true,
+        projectChoices: matches,
+        reason: "Choose the project whose files are already on this machine.",
+      } as const;
+    }
     if (matches.length === 1) return { projectId: matches[0]!.id, reason: null } as const;
     return {
       projectId: null,
@@ -678,7 +689,7 @@ const make = Effect.gen(function* () {
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
       const packed =
-        cwd === undefined
+        cwd === undefined || handoff.conversationOnly === true
           ? undefined
           : yield* git
               .pack({
@@ -850,7 +861,7 @@ const make = Effect.gen(function* () {
     );
 
   const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
-    function* (threadId) {
+    function* (threadId, conversationOnly = false) {
       const records = yield* threads.getThreadRecords(threadId, []).pipe(
         Effect.mapError(
           (cause) =>
@@ -873,7 +884,7 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         ));
       // The move would refuse it once accepted, so no destination is offered.
-      const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
+      const notGit = !conversationOnly && cwd !== undefined && !(yield* git.canPack(cwd));
       return yield* Effect.forEach(
         listed,
         (link) =>
@@ -903,6 +914,7 @@ const make = Effect.gen(function* () {
               scopeFor(records.thread),
               link.environmentId,
               records.thread.projectId,
+              conversationOnly,
             ).pipe(
               Effect.map((match) => ({ ...destination, ...match })),
               Effect.catch((error) =>
@@ -1096,6 +1108,11 @@ const make = Effect.gen(function* () {
         });
       }
       // The project the agent named holds only for the machine it suggested.
+      if (input.conversationOnly === true && input.projectId === undefined)
+        return yield* new ThreadHandoffError({
+          reason: "project_required",
+          message: "Choose the destination project whose files are already present.",
+        });
       const projectHint =
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
@@ -1120,6 +1137,7 @@ const make = Effect.gen(function* () {
         environmentId: input.environmentId,
         label: link.label,
         projectId,
+        ...(input.conversationOnly === true ? { conversationOnly: true } : {}),
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),

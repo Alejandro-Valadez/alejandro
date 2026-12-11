@@ -37,6 +37,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as LendingPolicy from "./background/LendingPolicy.ts";
+import * as LendingReclaimer from "./background/LendingReclaimer.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
 import * as ServerConfig from "./config.ts";
 import packageJson from "../package.json" with { type: "json" };
@@ -350,6 +351,7 @@ const layerBackground = BackgroundPolicy.layer.pipe(
 );
 
 const layerLending = LendingPolicy.layer.pipe(
+  Layer.provide(GitVcsDriver.layer),
   Layer.provide(layerHostPowerMonitor),
   Layer.provide(layerServerSettings),
 );
@@ -990,6 +992,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
   ),
+  LendingReclaimer.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),

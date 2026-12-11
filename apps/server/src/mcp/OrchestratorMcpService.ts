@@ -3172,6 +3172,7 @@ const make = Effect.gen(function* () {
       if (
         input.target?.environmentId === undefined &&
         input.target?.projectId === undefined &&
+        input.target?.providerInstanceId === undefined &&
         input.isolation !== "worktree" &&
         (yield* shouldBorrow)
       ) {

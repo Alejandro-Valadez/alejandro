@@ -14166,7 +14166,14 @@
     " % utilisé à ce stade"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en cours"],
+        "other": [["count"], " en cours"]
+      }
+    ]
   ],
   "ed38905fcb789a13": [
     "Votre session sur ",
@@ -14184,5 +14191,15 @@
   "8b02d3cdb4d6ac64": "Lancez T3 Code dessus, puis reconnectez-vous pour associer sans code d’appairage.",
   "c582e63ceef6b938": "Script de contrôle (facultatif)",
   "88ce790ab2ad728f": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
-  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0."
+  "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
+  "d7e8ecca12b8195f": "Machines liées",
+  "78919f70690dca1d": "Prêter cette machine quand elle est inactive",
+  "822f270addc87a09": "Prêter les ressources uniquement sur secteur, après 10 minutes d’inactivité et en dehors des heures de cours.",
+  "0ea1d3060c625331": "Emprunter les machines liées inactives",
+  "b1d3c473fb34656f": "Quand cette machine manque de mémoire ou de CPU, les tâches déléguées qui ne nomment aucune machine vont à une machine liée qui prête.",
+  "729e9d00ebec5e32": "Seule la conversation est déplacée. Les fichiers à destination restent inchangés. Cette copie devient accessible en lecture seule.",
+  "133c85201bcbbd61": "Les fichiers sont déjà à destination ; déplacer uniquement la conversation.",
+  "200fab0f6c8407fb": "Déplacer uniquement la conversation",
+  "056f2f1ec75fa674": "Seule la conversation est déplacée. Les fichiers à destination restent inchangés. Cette copie devient accessible en lecture seule.",
+  "311a50af4fb5707c": "Les fichiers sont déjà à destination ; déplacer uniquement la conversation."
 }

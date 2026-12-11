@@ -22,6 +22,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as LendingPolicy from "../../../background/LendingPolicy.ts";
 import * as Stream from "effect/Stream";
 
 import * as DocumentText from "../../../provider/DocumentText.ts";
@@ -651,6 +653,71 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     // Without a key every launch is new.
     expect(ids[3]).not.toEqual(ids[4]);
   }),
+);
+
+it.effect(
+  "borrowed launches enforce the lender's checkout and replay after it reclaims compute",
+  () =>
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const available = yield* Ref.make(true);
+      const head = yield* Ref.make<string | null>("same-head");
+      const harness = clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        linked: true,
+        defaultThreadEnvMode: "worktree",
+        launched,
+      });
+      const dependencies = Layer.merge(
+        harness.dependencies,
+        Layer.mock(LendingPolicy.LendingPolicy)({
+          status: Ref.get(available).pipe(
+            Effect.map((value) => ({
+              available: value,
+              reason: value ? "lending" : "user-active",
+            })),
+          ),
+          workspaceHead: () => Ref.get(head),
+        }),
+      );
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+            Layer.provide(dependencies),
+          ),
+        ),
+      );
+      const launch = (clientRequestId: string) =>
+        toolkit
+          .handle("t3_thread_launch", {
+            title: "Borrowed task",
+            projectId: harness.projectId,
+            message: "Do the task",
+            clientRequestId,
+            delegatedFrom: {
+              environmentId: EnvironmentId.make("borrower"),
+              threadId: ThreadId.make("parent"),
+              title: "Parent",
+              borrowed: { headCommit: "same-head" },
+            },
+          })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+
+      yield* Ref.set(head, "different-head");
+      expect((yield* launch("task-1")).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      expect(launched).toHaveLength(0);
+      yield* Ref.set(head, "same-head");
+      yield* launch("task-1");
+      expect(launched).toHaveLength(1);
+      expect(launched[0]?.workspaceStrategy).toEqual({ type: "root" });
+      yield* Ref.set(available, false);
+      yield* Ref.set(head, null);
+      yield* launch("task-1");
+      expect(launched).toHaveLength(2);
+      expect(launched[1]?.commandId).toBe(launched[0]?.commandId);
+      expect((yield* launch("task-2")).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      expect(launched).toHaveLength(2);
+    }),
 );
 
 it.effect("a launch binds only an existing checkout that is one of the project's worktrees", () =>

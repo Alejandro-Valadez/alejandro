@@ -29,6 +29,7 @@ const PreferenceFields = {
   newWorktreesStartFromOrigin: ServerSettings.fields.newWorktreesStartFromOrigin,
   enableProviderUpdateChecks: ServerSettings.fields.enableProviderUpdateChecks,
   backgroundActivity: Schema.Struct({ profile: BackgroundActivityProfileSelection }),
+  computeLending: ServerSettings.fields.computeLending,
   sourceControlWritingStyle: Schema.Struct({
     mode: Schema.String,
     followChangeRequestTemplates: Schema.Boolean,
@@ -99,6 +100,7 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
     newWorktreesStartFromOrigin: ServerSettingsPatch.fields.newWorktreesStartFromOrigin,
     enableProviderUpdateChecks: ServerSettingsPatch.fields.enableProviderUpdateChecks,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
+    computeLending: ServerSettingsPatch.fields.computeLending,
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
   }),
   success: Schema.Struct(PreferenceFields),

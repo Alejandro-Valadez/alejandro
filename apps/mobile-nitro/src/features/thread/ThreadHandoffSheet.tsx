@@ -26,6 +26,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic } from "../../ui/uikit.ts";
+import { ToggleRow } from "../settings/controls.tsx";
 import { useHandoffProject } from "./useHandoffProject.tsx";
 
 /**
@@ -39,8 +40,9 @@ export function ThreadHandoffSheet() {
   const focused = useIsFocused();
   const params = useRoute().params as DetailRoutes["ThreadHandoff"];
   const { environmentId, threadId } = params;
+  const [conversationOnly, setConversationOnly] = useState(false);
   const targets = useAtomValue(
-    threadHandoffEnvironment.options({ environmentId, input: { threadId } }),
+    threadHandoffEnvironment.options({ environmentId, input: { threadId, conversationOnly } }),
   );
   const targetsData = AsyncResult.getOrElse(targets, () => null);
   const targetsError =
@@ -66,6 +68,7 @@ export function ThreadHandoffSheet() {
         environmentId,
         input: {
           threadId,
+          conversationOnly,
           environmentId: target,
           ...(projectId === undefined ? {} : { projectId }),
         },
@@ -84,7 +87,7 @@ export function ThreadHandoffSheet() {
 
   const options = targetsData?.options ?? [];
   const chosen = options.find((option) => option.environmentId === picked);
-  const needsProject = chosen?.projectSelectionRequired === true;
+  const needsProject = conversationOnly || chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     { environmentId, threadId },
     picked,
@@ -102,11 +105,17 @@ export function ThreadHandoffSheet() {
       background={theme.sheet}
     >
       <Text fontSize={14} lineHeight={20} color={theme.secondary}>
-        {m(
-          msg(
-            "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
-          ),
-        )}
+        {conversationOnly
+          ? m(
+              msg(
+                "Only the conversation moves. Files at the destination stay unchanged. This copy becomes read-only.",
+              ),
+            )
+          : m(
+              msg(
+                "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
+              ),
+            )}
       </Text>
       {outboxWaiting ? (
         <Text fontSize={14} color={theme.danger}>
@@ -134,7 +143,8 @@ export function ThreadHandoffSheet() {
                 key={option.environmentId}
                 onPress={() => {
                   if (disabled) return;
-                  if (option.projectSelectionRequired) setPicked(option.environmentId);
+                  if (conversationOnly || option.projectSelectionRequired)
+                    setPicked(option.environmentId);
                   else void choose(option.environmentId);
                 }}
                 layout={{
@@ -167,15 +177,25 @@ export function ThreadHandoffSheet() {
           })}
         </GroupedSection>
       )}
+      <ToggleRow
+        title={m(msg("Files are already at the destination; move only the conversation."))}
+        value={conversationOnly}
+        onChange={setConversationOnly}
+        disabled={starting !== null}
+      />
       {project.picker}
-      {needsProject && picked !== undefined && (project.clone || project.projectId) ? (
+      {needsProject &&
+      picked !== undefined &&
+      ((project.clone && !conversationOnly) || project.projectId) ? (
         <Button
-          label={project.clone ? m(msg("Add project and move")) : m(msg("Move"))}
+          label={
+            project.clone && !conversationOnly ? m(msg("Add project and move")) : m(msg("Move"))
+          }
           tone="primary"
           fullWidth
           disabled={starting !== null || outboxWaiting}
           onPress={() => {
-            if (project.clone) project.clone();
+            if (project.clone && !conversationOnly) project.clone();
             else void choose(picked, project.projectId);
           }}
         />

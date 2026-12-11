@@ -25075,5 +25075,7 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "056f2f1ec75fa674": "Przenoszona jest tylko rozmowa. Pliki w miejscu docelowym pozostają bez zmian. Ta kopia staje się dostępna tylko do odczytu.",
+  "311a50af4fb5707c": "Pliki są już na urządzeniu docelowym; przenieś tylko rozmowę."
 }

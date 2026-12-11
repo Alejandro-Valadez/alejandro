@@ -13967,7 +13967,14 @@
     " % använt vid det här laget"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körs"],
+        "other": [["count"], " körs"]
+      }
+    ]
   ],
   "ed38905fcb789a13": ["Din session på ", ["targetName"], " kan inte skapa parkopplingskoder."],
   "1ea17acfdb86b419": "Använd en parkopplingskod i stället",
@@ -13981,5 +13988,15 @@
   "8b02d3cdb4d6ac64": "Starta T3 Code där och återanslut sedan för att länka utan parkopplingskod.",
   "c582e63ceef6b938": "Kontrollskript (valfritt)",
   "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
-  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0."
+  "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
+  "d7e8ecca12b8195f": "Länkade datorer",
+  "78919f70690dca1d": "Låna ut den här datorn när den är inaktiv",
+  "822f270addc87a09": "Låna bara ut resurser med nätström, efter 10 minuters inaktivitet och utanför skoltid.",
+  "0ea1d3060c625331": "Låna inaktiva länkade datorer",
+  "b1d3c473fb34656f": "När den här datorn får ont om minne eller CPU går delegerade uppgifter som inte anger någon dator till en länkad dator som lånar ut.",
+  "729e9d00ebec5e32": "Bara konversationen flyttas. Filerna på måldatorn ändras inte. Den här kopian blir skrivskyddad.",
+  "133c85201bcbbd61": "Filerna finns redan på måldatorn; flytta bara konversationen.",
+  "200fab0f6c8407fb": "Flytta bara konversationen",
+  "056f2f1ec75fa674": "Bara konversationen flyttas. Filerna på måldatorn ändras inte. Den här kopian blir skrivskyddad.",
+  "311a50af4fb5707c": "Filerna finns redan på måldatorn; flytta bara konversationen."
 }

@@ -48,6 +48,7 @@ export function preferences(settings: ServerSettings) {
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
     backgroundActivity,
+    computeLending,
     sourceControlWritingStyle,
   } = settings;
   const instructions = cutInstructions(sourceControlWritingStyle.customInstructions, 4000);
@@ -56,6 +57,7 @@ export function preferences(settings: ServerSettings) {
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
     backgroundActivity: { profile: backgroundActivity.profile },
+    computeLending,
     sourceControlWritingStyle: {
       ...sourceControlWritingStyle,
       customInstructions: instructions.text,

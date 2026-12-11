@@ -13898,7 +13898,14 @@
     "% used by now"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " running"], "other": [["count"], " running"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running"],
+        "other": [["count"], " running"]
+      }
+    ]
   ],
   "ed38905fcb789a13": ["Your session on ", ["targetName"], " cannot create pairing codes."],
   "1ea17acfdb86b419": "Use a pairing code instead",
@@ -13912,5 +13919,15 @@
   "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
   "c582e63ceef6b938": "Gate script (optional)",
   "88ce790ab2ad728f": "Runs before each scheduled run. The agent starts only if it exits 0.",
-  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0."
+  "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
+  "d7e8ecca12b8195f": "Linked machines",
+  "78919f70690dca1d": "Lend this machine when idle",
+  "822f270addc87a09": "Lend only on AC power, after 10 minutes idle, and outside school hours.",
+  "0ea1d3060c625331": "Borrow idle linked machines",
+  "b1d3c473fb34656f": "When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.",
+  "729e9d00ebec5e32": "Only the conversation moves. Files at the destination stay unchanged. This copy becomes read-only.",
+  "133c85201bcbbd61": "Files are already at the destination; move only the conversation.",
+  "200fab0f6c8407fb": "Move only the conversation",
+  "056f2f1ec75fa674": "Only the conversation moves. Files at the destination stay unchanged. This copy becomes read-only.",
+  "311a50af4fb5707c": "Files are already at the destination; move only the conversation."
 }

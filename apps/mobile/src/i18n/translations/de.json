@@ -14159,7 +14159,14 @@
     " % sollten jetzt verbraucht sein"
   ],
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " läuft"], "other": [["count"], " laufen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " läuft"],
+        "other": [["count"], " laufen"]
+      }
+    ]
   ],
   "ed38905fcb789a13": [
     "Deine Sitzung auf ",
@@ -14177,5 +14184,15 @@
   "8b02d3cdb4d6ac64": "Starte T3 Code dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "c582e63ceef6b938": "Gate-Skript (optional)",
   "88ce790ab2ad728f": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
-  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet."
+  "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
+  "d7e8ecca12b8195f": "Verknüpfte Computer",
+  "78919f70690dca1d": "Diesen Rechner bei Inaktivität verleihen",
+  "822f270addc87a09": "Nur bei Netzbetrieb, nach 10 Minuten Inaktivität und außerhalb der Schulzeiten Rechenleistung bereitstellen.",
+  "0ea1d3060c625331": "Inaktive verknüpfte Rechner nutzen",
+  "b1d3c473fb34656f": "Wenn diesem Rechner Arbeitsspeicher oder CPU fehlen, gehen delegierte Aufgaben ohne Zielrechner an einen verknüpften Rechner, der gerade verleiht.",
+  "729e9d00ebec5e32": "Nur der Gesprächsverlauf wird verschoben. Die Dateien am Ziel bleiben unverändert. Diese Kopie wird schreibgeschützt.",
+  "133c85201bcbbd61": "Dateien sind bereits am Ziel; nur den Gesprächsverlauf verschieben.",
+  "200fab0f6c8407fb": "Nur den Gesprächsverlauf verschieben",
+  "056f2f1ec75fa674": "Nur der Gesprächsverlauf wird verschoben. Die Dateien am Ziel bleiben unverändert. Diese Kopie wird schreibgeschützt.",
+  "311a50af4fb5707c": "Dateien sind bereits am Ziel; nur den Gesprächsverlauf verschieben."
 }

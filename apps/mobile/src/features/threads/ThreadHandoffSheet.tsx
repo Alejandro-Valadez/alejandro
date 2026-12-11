@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { Button } from "../../components/ui/Button";
 import { useHandoffProject } from "./useHandoffProject";
 import { AppBar } from "../../components/ui/AppBar";
@@ -37,8 +38,9 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const m = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const [conversationOnly, setConversationOnly] = useState(false);
   const targets = useEnvironmentQuery(
-    threadHandoffEnvironment.options({ environmentId, input: { threadId } }),
+    threadHandoffEnvironment.options({ environmentId, input: { threadId, conversationOnly } }),
   );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const [picked, setPicked] = useState<EnvironmentId>();
@@ -54,7 +56,12 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     setError(null);
     const result = await start({
       environmentId,
-      input: { threadId, environmentId: target, ...(projectId === undefined ? {} : { projectId }) },
+      input: {
+        threadId,
+        conversationOnly,
+        environmentId: target,
+        ...(projectId === undefined ? {} : { projectId }),
+      },
     });
     setStarting(null);
     if (result._tag === "Success") {
@@ -69,7 +76,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
 
   const options = targets.data?.options ?? [];
   const chosen = options.find((option) => option.environmentId === picked);
-  const needsProject = chosen?.projectSelectionRequired === true;
+  const needsProject = conversationOnly || chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     { environmentId, threadId },
     picked,
@@ -85,10 +92,17 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
       <Text className="pb-2 text-sm leading-normal text-foreground-secondary">
-        <T>
-          The thread moves with its conversation and its code, including commits you have not pushed
-          and uncommitted changes. This copy becomes read-only.
-        </T>
+        {conversationOnly ? (
+          <T>
+            Only the conversation moves. Files at the destination stay unchanged. This copy becomes
+            read-only.
+          </T>
+        ) : (
+          <T>
+            The thread moves with its conversation and its code, including commits you have not
+            pushed and uncommitted changes. This copy becomes read-only.
+          </T>
+        )}
       </Text>
       {outboxWaiting ? (
         <Text accessibilityRole="alert" className="pt-2 text-sm text-danger-foreground">
@@ -116,7 +130,8 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
               accessibilityState={{ disabled, busy: starting === option.environmentId }}
               disabled={disabled}
               onPress={() => {
-                if (option.projectSelectionRequired) setPicked(option.environmentId);
+                if (conversationOnly || option.projectSelectionRequired)
+                  setPicked(option.environmentId);
                 else void choose(option.environmentId);
               }}
               className="border-b border-border py-3.5 active:opacity-70 disabled:opacity-50"
@@ -133,14 +148,27 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
           );
         })
       )}
+      <View className="flex-row items-center gap-3 py-3">
+        <Text className="flex-1 text-sm text-foreground">
+          <T>Files are already at the destination; move only the conversation.</T>
+        </Text>
+        <ThemedSwitch
+          value={conversationOnly}
+          onValueChange={setConversationOnly}
+          disabled={starting !== null}
+          accessibilityLabel={gt`Move only the conversation`}
+        />
+      </View>
       {project.picker}
-      {needsProject && picked !== undefined && (project.clone || project.projectId) ? (
+      {needsProject &&
+      picked !== undefined &&
+      ((project.clone && !conversationOnly) || project.projectId) ? (
         <Button
-          label={project.clone ? gt`Add project and move` : gt`Move`}
+          label={project.clone && !conversationOnly ? gt`Add project and move` : gt`Move`}
           tone="primary"
           disabled={starting !== null || outboxWaiting}
           onPress={() => {
-            if (project.clone) project.clone();
+            if (project.clone && !conversationOnly) project.clone();
             else void choose(picked, project.projectId);
           }}
         />
