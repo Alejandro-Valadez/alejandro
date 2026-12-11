@@ -64,6 +64,13 @@ const Machine = Schema.Struct({
   memoryAvailableGb: Schema.Number,
   memoryTotalGb: Schema.Number,
   diskFreeGb: Schema.NullOr(Schema.Number),
+  /** Absent from older servers. */
+  lending: Schema.optionalKey(
+    Schema.Struct({ available: Schema.Boolean, reason: Schema.String }).annotate({
+      description:
+        "Whether this machine runs borrowed work for linked machines now. `reason` says why not.",
+    }),
+  ),
 });
 const EnvironmentReadTool = Tool.make("t3_environment_read", {
   ...shared,

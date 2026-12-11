@@ -151,6 +151,8 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
   title: Schema.String,
+  /** Sent to a machine lending its compute: it runs only while that machine lends. */
+  borrowed: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 

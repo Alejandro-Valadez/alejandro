@@ -20,6 +20,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";
 import { EnvironmentToolkit } from "./tools.ts";
+import * as LendingPolicy from "../../../background/LendingPolicy.ts";
 
 export function preferences(settings: ServerSettings) {
   const {
@@ -251,7 +252,10 @@ const machine = Effect.gen(function* () {
   const [snapshot, pressure] = yield* Effect.all([hostResources.read, hostResources.readPressure], {
     concurrency: "unbounded",
   });
+  const lending = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
+  const lendingStatus = Option.isSome(lending) ? yield* lending.value.status : undefined;
   return {
+    ...(lendingStatus === undefined ? {} : { lending: lendingStatus }),
     pressure: {
       memory: pressure.memory,
       cpu: pressure.cpu,
