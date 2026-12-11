@@ -3575,6 +3575,18 @@ code {
     display: none;
   }
 }
+/* Upstream joins dictation and Send in one filled capsule; Docs keeps both flat, like its other controls. */
+[data-docs-chat] [data-composer-joined-actions] > span.rounded-full {
+  background: transparent;
+  box-shadow: none;
+  color: #5f6368;
+}
+[data-docs-chat]
+  [data-composer-joined-actions]
+  > span.rounded-full
+  > span.absolute[aria-hidden="true"] {
+  display: none;
+}
 /* Files attach from Insert > Attach files, like Docs; the composer keeps no clip. */
 [data-docs-chat] [data-chat-composer-attach] {
   display: none;
