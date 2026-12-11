@@ -14,17 +14,32 @@ import { DocsModeRuler, DocsModeToolbar } from "./docsMode/DocsModeToolbar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoProjectsHero() {
-  const gt = useGT();
-  const docsMode = useClientSettings((settings) => settings.workspaceLayout === "docs");
-  const addProject = () => openCommandPalette({ open: "add-project" });
-  const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
-  const startWithoutProject =
-    scratchTargetEnvironmentId === null
-      ? undefined
-      : () => void startScratchThread(scratchTargetEnvironmentId);
+  return (
+    <NoProjectsHeroView
+      onAddProject={() => openCommandPalette({ open: "add-project" })}
+      onStartWithoutProject={
+        scratchTargetEnvironmentId === null
+          ? undefined
+          : () => void startScratchThread(scratchTargetEnvironmentId)
+      }
+    />
+  );
+}
+
+export function NoProjectsHeroView({
+  onAddProject: addProject,
+  onStartWithoutProject: startWithoutProject,
+}: {
+  onAddProject: () => void;
+  /** Undefined when no machine can host a thread without a project. */
+  onStartWithoutProject: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const docsMode = useClientSettings((settings) => settings.workspaceLayout === "docs");
+  const contentArea = workspaceAreaProps("home", 1, gt`Home`);
 
   return (
     <SidebarInset
@@ -53,7 +68,7 @@ export function NoProjectsHero() {
                 <T>What should we work on?</T>
               </EmptyTitle>
               <EmptyDescription>
-                {scratchTargetEnvironmentId === null
+                {startWithoutProject === undefined
                   ? gt`Add a project to start your first thread.`
                   : gt`Add a project, or start without one.`}
               </EmptyDescription>
