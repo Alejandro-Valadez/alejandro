@@ -35,6 +35,7 @@ import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentPro
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
+import { EnvironmentToolkit } from "../mcp/toolkits/environment/tools.ts";
 import {
   providerOptionDescriptors,
   resolveInteractionMode,
@@ -99,8 +100,18 @@ export class RemoteDelegation extends Context.Service<
         readonly target: NonNullable<OrchestratorMcpDelegateTaskInput["target"]> & {
           readonly environmentId: EnvironmentId;
         };
+        /** Runs there only while that machine lends its compute. */
+        readonly borrowed?: boolean;
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
+    /**
+     * Delegates the task to a linked machine that lends its compute now and has
+     * this project, or returns none so the caller runs it here.
+     */
+    readonly borrow: (
+      scope: ThreadScope,
+      input: OrchestratorMcpDelegateTaskInput,
+    ) => Effect.Effect<Option.Option<{ readonly taskId: NodeId }>>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
@@ -402,6 +413,7 @@ const make = Effect.gen(function* () {
             environmentId: hereId,
             threadId: parent.thread.id,
             title: parent.thread.title,
+            ...(input.borrowed === true ? { borrowed: true } : {}),
           },
         },
       );
@@ -1181,7 +1193,40 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  const borrow: RemoteDelegation["Service"]["borrow"] = Effect.fn("RemoteDelegation.borrow")(
+    function* (scope, input) {
+      const reachable = (yield* links.list.pipe(Effect.orElseSucceed(() => []))).filter(
+        (link) => link.status === "reachable",
+      );
+      for (const link of reachable) {
+        const lending = yield* forwarding
+          .call(scope, EnvironmentToolkit.tools.t3_environment_read, link.environmentId, {})
+          .pipe(
+            Effect.map((read) => read.machine?.lending?.available === true),
+            Effect.orElseSucceed(() => false),
+          );
+        if (!lending) continue;
+        // A machine without this project, or one that stopped lending meanwhile, refuses.
+        const delegated = yield* delegate(scope, {
+          ...input,
+          target: { ...input.target, environmentId: link.environmentId },
+          borrowed: true,
+        }).pipe(
+          Effect.map(Option.some),
+          Effect.catch((error) =>
+            Effect.logInfo("lending.borrow-refused", {
+              environmentId: link.environmentId,
+              message: error.message,
+            }).pipe(Effect.as(Option.none())),
+          ),
+        );
+        if (Option.isSome(delegated)) return delegated;
+      }
+      return Option.none();
+    },
+  );
+
+  return RemoteDelegation.of({ delegate, borrow, followUp, cancel, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

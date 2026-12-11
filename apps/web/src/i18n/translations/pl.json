@@ -21199,6 +21199,14 @@
   "2bcccc63d8bf9734": "Zresetuj kontynuowanie wątków po restartach do domyślnego",
   "648e1a87627b7bf8": "Nie pozwalaj komputerowi przechodzić w tryb uśpienia, gdy agenci pracują, i pozwól mu zasnąć po ich zakończeniu. Zamknięcie pokrywy laptopa nadal go usypia.",
   "6c79046ad1a11f7d": "Zresetuj nieusypianie podczas pracy agentów do domyślnego",
+  "c4c44391dff3c823": [
+    "Połączone maszyny mogą tu uruchamiać delegowane zadania, gdy ten komputer jest podłączony do zasilania, bezczynny od ",
+    ["minutes"],
+    " minut i poza godzinami szkolnymi. Ich praca zatrzymuje się, gdy tylko wrócisz albo odłączysz zasilanie."
+  ],
+  "78919f70690dca1d": "Użyczaj tej maszyny, gdy jest bezczynna",
+  "b1d3c473fb34656f": "Gdy tej maszynie brakuje pamięci lub CPU, delegowane zadania bez wskazanej maszyny trafiają do połączonej maszyny, która użycza mocy.",
+  "0ea1d3060c625331": "Pożyczaj bezczynne połączone maszyny",
   "a468efeb1dea3419": "Sprawdzaj procesy, użycie zasobów i logi w tym środowisku.",
   "87cd79254ab0a7e9": "Sprawdzaj procesy, użycie zasobów i logi w jednym środowisku naraz.",
   "191fbce0f977ee6b": "Aplikacja",
@@ -23192,6 +23200,8 @@
   "dc537c6650e2c7b3": "zainstalowane wersje cli nowsza dostępna codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "wznów uruchomione aktywne przerwane praca restart ponowne uruchomienie maszyna awaria pulpit aktualizacja automatycznie",
   "613eaeb9848690c9": "caffeinate uśpienie zapobiegaj nie usypiaj zasilanie laptop pokrywa blokuj",
+  "61098e75cfb8834b": "pożyczanie mocy bezczynny zasilanie godziny szkolne połączona maszyna delegowanie laptop",
+  "f5c7107c09717ead": "użyczanie mocy delegowanie zadań połączona maszyna brak pamięci odciążenie",
   "97da9f198299a802": "zrównoważony wydajność oszczędzanie baterii zaawansowane git fetch dostawca zdrowie odśwież host zasilanie monitor bezczynność zasady",
   "2daed4667c7dad3b": "domyślny obszar roboczy tryb szkic lokalny worktree",
   "bc2c491bd598d957": "Submoduły",

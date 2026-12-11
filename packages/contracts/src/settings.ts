@@ -1206,6 +1206,39 @@ export const BackgroundActivitySettings = Schema.Struct({
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type BackgroundActivitySettings = typeof BackgroundActivitySettings.Type;
 
+const LendingClockTime = Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/u));
+export const ComputeLendingBlackout = Schema.Struct({
+  /** 0 is Sunday. */
+  days: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }))).check(
+    Schema.isMaxLength(7),
+  ),
+  start: LendingClockTime,
+  end: LendingClockTime,
+});
+export type ComputeLendingBlackout = typeof ComputeLendingBlackout.Type;
+export const DEFAULT_COMPUTE_LENDING_BLACKOUT: ReadonlyArray<ComputeLendingBlackout> = [
+  { days: [1, 2, 3, 4, 5], start: "08:00", end: "15:30" },
+];
+
+export const ComputeLendingSettings = Schema.Struct({
+  /** Linked machines may run delegated work here while this one is idle, plugged in, and outside blackout hours. */
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  idleMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(10)),
+  ),
+  requireAc: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  blackout: Schema.Array(ComputeLendingBlackout)
+    .check(Schema.isMaxLength(14))
+    .pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPUTE_LENDING_BLACKOUT))),
+  /** IANA zone the blackout hours are in; empty means this machine's zone. */
+  timeZone: Schema.String.check(Schema.isMaxLength(64)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
+  /** Delegated tasks that name no machine go to a linked machine that is lending. */
+  autoBorrow: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
+export type ComputeLendingSettings = typeof ComputeLendingSettings.Type;
+
 export const ResponseStreamingMode = Schema.Literals(["turn", "paragraph"]);
 export type ResponseStreamingMode = typeof ResponseStreamingMode.Type;
 
@@ -1608,6 +1641,7 @@ export const ServerSettings = Schema.Struct({
   ),
   sidebarAutoSettleOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   backgroundActivity: BackgroundActivitySettings,
+  computeLending: ComputeLendingSettings,
 
   automaticGitFetchInterval: Schema.DurationFromMillis.pipe(
     Schema.withDecodingDefault(
@@ -2311,6 +2345,20 @@ export const ServerSettingsPatch = Schema.Struct({
       profile: Schema.optionalKey(BackgroundActivityProfileSelection),
       baseProfile: Schema.optionalKey(BackgroundActivityProfile),
       overrides: Schema.optionalKey(BackgroundActivityOverrides),
+    }),
+  ),
+  computeLending: Schema.optionalKey(
+    Schema.Struct({
+      enabled: Schema.optionalKey(Schema.Boolean),
+      idleMinutes: Schema.optionalKey(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 })),
+      ),
+      requireAc: Schema.optionalKey(Schema.Boolean),
+      blackout: Schema.optionalKey(
+        Schema.Array(ComputeLendingBlackout).check(Schema.isMaxLength(14)),
+      ),
+      timeZone: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+      autoBorrow: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   automaticGitFetchInterval: Schema.optionalKey(Schema.DurationFromMillis),

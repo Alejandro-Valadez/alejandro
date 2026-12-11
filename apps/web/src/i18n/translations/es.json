@@ -19757,6 +19757,14 @@
   "2bcccc63d8bf9734": "Restablecer continuar hilos tras reiniciar al valor predeterminado",
   "648e1a87627b7bf8": "Evita que el equipo entre en reposo mientras los agentes trabajan y deja que lo haga cuando terminen. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "6c79046ad1a11f7d": "Restablecer mantener activo mientras los agentes trabajan al valor predeterminado",
+  "c4c44391dff3c823": [
+    "Las máquinas vinculadas pueden ejecutar tareas delegadas aquí mientras este equipo esté enchufado, inactivo durante ",
+    ["minutes"],
+    " minutos y fuera del horario escolar. Su trabajo se detiene en cuanto vuelves o lo desenchufas."
+  ],
+  "78919f70690dca1d": "Prestar esta máquina cuando esté inactiva",
+  "b1d3c473fb34656f": "Cuando a esta máquina le falte memoria o CPU, las tareas delegadas que no indican máquina van a una máquina vinculada que esté prestando.",
+  "0ea1d3060c625331": "Usar máquinas vinculadas inactivas",
   "a468efeb1dea3419": "Inspecciona los procesos, el uso de recursos y los registros de este entorno.",
   "87cd79254ab0a7e9": "Inspecciona los procesos, el uso de recursos y los registros de un entorno cada vez.",
   "191fbce0f977ee6b": "App",
@@ -21677,6 +21685,8 @@
   "dc537c6650e2c7b3": "instalado cli versiones más recientes disponibles codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
   "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
+  "61098e75cfb8834b": "pedir prestado cómputo inactivo enchufado horario escolar máquina vinculada delegar portátil",
+  "f5c7107c09717ead": "prestar cómputo delegar tareas máquina vinculada presión de memoria descargar",
   "97da9f198299a802": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
   "2daed4667c7dad3b": "espacio de trabajo predeterminado modo borrador local worktree",
   "bc2c491bd598d957": "Submódulos",

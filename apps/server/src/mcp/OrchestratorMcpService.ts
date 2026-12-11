@@ -157,6 +157,8 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as LendingPolicy from "../background/LendingPolicy.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -207,6 +209,8 @@ type TerminalTaskStatus = Extract<
   OrchestratorMcpDelegateTaskResult["status"],
   "completed" | "failed" | "cancelled" | "interrupted"
 >;
+
+const BORROW_BELOW_AVAILABLE_BYTES = 3e9;
 
 export interface OrchestratorMcpServiceShape {
   readonly capabilities: (
@@ -1503,6 +1507,22 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Auto-borrow sends a task to a lending machine only while this one is short of memory or CPU.
+  const shouldBorrow = Effect.gen(function* () {
+    const lending = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
+    const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
+    if (Option.isNone(lending) || Option.isNone(hostResources)) return false;
+    if (!(yield* lending.value.autoBorrow)) return false;
+    const [snapshot, pressure] = yield* Effect.all(
+      [hostResources.value.read, hostResources.value.readPressure],
+      { concurrency: "unbounded" },
+    );
+    return (
+      pressure.memory !== "none" ||
+      pressure.cpu !== "none" ||
+      snapshot.availableMemoryBytes < BORROW_BELOW_AVAILABLE_BYTES
+    );
+  });
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3148,6 +3168,24 @@ const make = Effect.gen(function* () {
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
+      }
+      if (
+        input.target?.environmentId === undefined &&
+        input.target?.projectId === undefined &&
+        input.isolation !== "worktree" &&
+        (yield* shouldBorrow)
+      ) {
+        const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        const borrowed = yield* remoteDelegation.borrow(scope, {
+          ...input,
+          ...(title === undefined ? {} : { title }),
+        });
+        if (Option.isSome(borrowed)) {
+          const { taskId } = borrowed.value;
+          return yield* input.mode === "wait"
+            ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+            : readTask(scope, taskId, false, true);
+        }
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (

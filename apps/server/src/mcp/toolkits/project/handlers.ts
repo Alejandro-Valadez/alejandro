@@ -27,6 +27,8 @@ import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import { runOutcome } from "../../../orchestration-v2/RestartBackgroundNote.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as LendingPolicy from "../../../background/LendingPolicy.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
@@ -348,6 +350,19 @@ const launchesThread = McpToolAccess.startsThreads(
       const threadId = ThreadId.make(commandId);
       const messageId = MessageId.make(commandId);
       const attachments = input.attachments ?? [];
+      // Borrowed work runs only while this machine lends; the borrower then runs it at home.
+      const lending =
+        linkOrigin !== undefined && input.delegatedFrom?.borrowed === true
+          ? yield* Effect.serviceOption(LendingPolicy.LendingPolicy)
+          : Option.none();
+      if (linkOrigin !== undefined && input.delegatedFrom?.borrowed === true) {
+        const status = Option.isSome(lending) ? yield* lending.value.status : undefined;
+        if (status?.available !== true)
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: `This machine is not lending compute now (${status?.reason ?? "disabled"}).`,
+          });
+      }
       if (input.generateTitle === true && !input.message?.trim() && attachments.length === 0)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -646,6 +661,21 @@ const launchesThread = McpToolAccess.startsThreads(
       );
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
+      const threadManagement = yield* Effect.serviceOption(
+        ThreadManagementService.ThreadManagementService,
+      );
+      if (Option.isSome(lending) && Option.isSome(threadManagement))
+        yield* lending.value.trackBorrowed(
+          thread.id,
+          threadManagement.value
+            .interruptThread({
+              projectId: thread.projectId,
+              commandId: CommandId.make(`${commandId}:lender-reclaimed`),
+              threadId: thread.id,
+              reason: "lender-reclaimed",
+            })
+            .pipe(Effect.asVoid),
+        );
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.
       if (caller !== undefined && !replaying && !result.resumed)

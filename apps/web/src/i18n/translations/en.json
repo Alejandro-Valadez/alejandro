@@ -19532,6 +19532,14 @@
   "2bcccc63d8bf9734": "Reset continue threads after restarts to default",
   "648e1a87627b7bf8": "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
   "6c79046ad1a11f7d": "Reset keep awake while agents work to default",
+  "c4c44391dff3c823": [
+    "Linked machines may run delegated tasks here while this computer is plugged in, idle for ",
+    ["minutes"],
+    " minutes, and outside school hours. Their work stops as soon as you come back or unplug."
+  ],
+  "78919f70690dca1d": "Lend this machine when idle",
+  "b1d3c473fb34656f": "When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.",
+  "0ea1d3060c625331": "Borrow idle linked machines",
   "a468efeb1dea3419": "Inspect processes, resource use, and logs on this environment.",
   "87cd79254ab0a7e9": "Inspect processes, resource use, and logs on one environment at a time.",
   "191fbce0f977ee6b": "App",
@@ -21430,6 +21438,8 @@
   "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
+  "61098e75cfb8834b": "borrow compute idle plugged in school hours linked machine delegate laptop",
+  "f5c7107c09717ead": "lend compute delegate tasks linked machine memory pressure offload",
   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
   "2daed4667c7dad3b": "default workspace mode draft local worktree",
   "bc2c491bd598d957": "Submodules",

@@ -38,6 +38,8 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { subscribeBeforeSnapshotWithoutMutex } from "../utils/subscribeBeforeSnapshot.ts";
 
+const LENDING_IDLE_INTERVAL_MS = 10_000;
+
 const INITIAL_SAMPLE_DEADLINE_MS = 90_000;
 const MIN_SNAPSHOT_STALE_AFTER_MS = 90_000;
 const STALE_GRACE_MS = 30_000;
@@ -510,16 +512,22 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
     });
 
   const sendHostPowerIntervals = (
-    settings: Parameters<typeof resolveServerBackgroundActivitySettings>[0],
+    settings: Parameters<typeof resolveServerBackgroundActivitySettings>[0] & {
+      readonly computeLending?: { readonly enabled: boolean };
+    },
   ) => {
     const resolved = resolveServerBackgroundActivitySettings(settings);
     const activeIntervalMs = Math.max(
       1,
       Math.round(Duration.toMillis(resolved.hostPowerMonitorActiveInterval)),
     );
+    // A lending machine must notice its owner within seconds to hand the machine back.
     const idleIntervalMs = Math.max(
       1,
-      Math.round(Duration.toMillis(resolved.hostPowerMonitorIdleInterval)),
+      Math.min(
+        Math.round(Duration.toMillis(resolved.hostPowerMonitorIdleInterval)),
+        settings.computeLending?.enabled === true ? LENDING_IDLE_INTERVAL_MS : Infinity,
+      ),
     );
     return sendControlMessage({
       version: 1,
