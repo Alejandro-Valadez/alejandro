@@ -94,6 +94,7 @@ describe("decodePreferences", () => {
       boringSidebarEnabled: true,
       useLastProjectForNewThreads: false,
       lastThreadProject: { environmentId: "env-1", projectId: "proj-1" },
+      defaultNewThreadEnvironmentId: null,
       navigationTabOrder: ["threads", "issues", "pullRequests", "usage"],
       hiddenNavigationTabs: ["usage"],
       threadRowLayout: {
