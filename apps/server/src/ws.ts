@@ -3672,9 +3672,9 @@ export const layerWsRpc = (
             cwd,
           });
         }),
-        [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
+        [WS_METHODS.threadHandoffOptions]: ({ threadId, conversationOnly }) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
-            Effect.andThen(threadHandoff.options(threadId)),
+            Effect.andThen(threadHandoff.options(threadId, conversationOnly)),
             Effect.map((options) => ({ options })),
           ),
         [WS_METHODS.threadHandoffStart]: (input) =>

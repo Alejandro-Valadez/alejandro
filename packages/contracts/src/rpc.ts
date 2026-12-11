@@ -1044,7 +1044,7 @@ const ThreadHandoffOption = Schema.Struct({
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
 
 const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
-  payload: Schema.Struct({ threadId: ThreadId }),
+  payload: Schema.Struct({ threadId: ThreadId, conversationOnly: Schema.optional(Schema.Boolean) }),
   success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -1054,6 +1054,7 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     threadId: ThreadId,
     environmentId: EnvironmentId,
     projectId: Schema.optional(ProjectId),
+    conversationOnly: Schema.optional(Schema.Boolean),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
   }),

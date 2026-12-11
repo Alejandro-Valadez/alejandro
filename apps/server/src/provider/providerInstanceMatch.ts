@@ -3,7 +3,7 @@ import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts"
 export interface ProviderInstanceCandidate {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
-  readonly displayName?: string | undefined;
+  readonly displayName?: string | null | undefined;
 }
 
 /**
@@ -16,14 +16,18 @@ export function matchProviderInstance<C extends ProviderInstanceCandidate>(
   wanted: {
     readonly instanceId: ProviderInstanceId;
     readonly driver?: ProviderDriverKind | undefined;
-    readonly displayName?: string | undefined;
+    readonly displayName?: string | null | undefined;
   },
 ): C | undefined {
-  const exact = candidates.find((candidate) => candidate.instanceId === wanted.instanceId);
+  const exact = candidates.find(
+    (candidate) =>
+      candidate.instanceId === wanted.instanceId &&
+      (wanted.driver === undefined || candidate.driver === wanted.driver),
+  );
   if (exact !== undefined || wanted.driver === undefined) return exact;
   const sameDriver = candidates.filter((candidate) => candidate.driver === wanted.driver);
   return (
-    (wanted.displayName === undefined
+    (wanted.displayName == null
       ? undefined
       : sameDriver.find((candidate) => candidate.displayName === wanted.displayName)) ??
     sameDriver[0]

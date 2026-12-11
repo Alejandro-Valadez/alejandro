@@ -1212,7 +1212,7 @@ export const ComputeLendingBlackout = Schema.Struct({
   end: LendingClockTime,
 });
 export type ComputeLendingBlackout = typeof ComputeLendingBlackout.Type;
-export const DEFAULT_COMPUTE_LENDING_BLACKOUT: ReadonlyArray<ComputeLendingBlackout> = [
+const DEFAULT_COMPUTE_LENDING_BLACKOUT: ReadonlyArray<ComputeLendingBlackout> = [
   { days: [1, 2, 3, 4, 5], start: "08:00", end: "15:30" },
 ];
 
@@ -1228,7 +1228,7 @@ export const ComputeLendingSettings = Schema.Struct({
     .pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPUTE_LENDING_BLACKOUT))),
   /** IANA zone the blackout hours are in; empty means this machine's zone. */
   timeZone: Schema.String.check(Schema.isMaxLength(64)).pipe(
-    Schema.withDecodingDefault(Effect.succeed("")),
+    Schema.withDecodingDefault(Effect.succeed("America/Chicago")),
   ),
   /** Delegated tasks that name no machine go to a linked machine that is lending. */
   autoBorrow: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),

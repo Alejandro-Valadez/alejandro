@@ -7,10 +7,9 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
-import * as Schedule from "effect/Schedule";
 
 import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as HostPowerMonitor from "./HostPowerMonitor.ts";
 
 export type LendingReason =
@@ -33,8 +32,11 @@ function minutesOf(clock: string): number {
   return Number(hours) * 60 + Number(minutes);
 }
 
-/** Weekday (0 is Sunday) and minute of day in `timeZone`, or this machine's zone when it is blank or unknown. */
-function localTime(now: Date, timeZone: string): { readonly day: number; readonly minute: number } {
+/** Weekday (0 is Sunday) and minute of day; a blank zone uses the host zone. */
+function localTime(
+  now: Date,
+  timeZone: string,
+): { readonly day: number; readonly minute: number } | undefined {
   const format = (zone: string | undefined) =>
     new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
@@ -47,7 +49,7 @@ function localTime(now: Date, timeZone: string): { readonly day: number; readonl
   try {
     parts = format(timeZone === "" ? undefined : timeZone);
   } catch {
-    parts = format(undefined);
+    return undefined;
   }
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((entry) => entry.type === type)?.value ?? "";
@@ -60,7 +62,9 @@ export function inBlackout(
   timeZone: string,
   now: Date,
 ): boolean {
-  const { day, minute } = localTime(now, timeZone);
+  const local = localTime(now, timeZone);
+  if (local === undefined) return true;
+  const { day, minute } = local;
   const yesterday = (day + 6) % 7;
   return blackout.some((window) => {
     const start = minutesOf(window.start);
@@ -97,17 +101,15 @@ export class LendingPolicy extends Context.Service<
   {
     readonly status: Effect.Effect<LendingStatus>;
     readonly autoBorrow: Effect.Effect<boolean>;
-    /** Runs `stop` once this machine stops lending: borrowed work hands the machine back. */
-    readonly trackBorrowed: (key: string, stop: Effect.Effect<void>) => Effect.Effect<void>;
+    readonly workspaceHead: (cwd: string) => Effect.Effect<string | null>;
   }
 >()("t3/background/LendingPolicy") {}
-
-const RECHECK_INTERVAL = "10 seconds";
 
 export const layer = Layer.effect(
   LendingPolicy,
   Effect.gen(function* () {
     const power = yield* HostPowerMonitor.HostPowerMonitor;
+    const git = yield* GitVcsDriver.GitVcsDriver;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const lendingSettings = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.computeLending),
@@ -119,30 +121,18 @@ export const layer = Layer.effect(
       const now = DateTime.toDateUtc(yield* DateTime.now);
       return evaluateLending(settings.value, yield* power.snapshot, now);
     });
-    type Stops = Map<string, Effect.Effect<void>>;
-    const borrowed = yield* Ref.make<Stops>(new Map());
-    const wasLending = yield* Ref.make(false);
-
-    yield* Effect.gen(function* () {
-      const next = yield* status;
-      const before = yield* Ref.getAndSet(wasLending, next.available);
-      if (next.available || !before) return;
-      const stops = yield* Ref.getAndSet(borrowed, new Map() as Stops);
-      if (stops.size === 0) return;
-      yield* Effect.logInfo("lending.reclaimed", { reason: next.reason, threads: stops.size });
-      yield* Effect.forEach(stops.values(), (stop) => stop.pipe(Effect.ignore), {
-        concurrency: "unbounded",
-        discard: true,
-      });
-    }).pipe(Effect.repeat(Schedule.spaced(RECHECK_INTERVAL)), Effect.forkScoped);
-
     return LendingPolicy.of({
       status,
+      workspaceHead: Effect.fn("LendingPolicy.workspaceHead")(
+        function* (cwd) {
+          const state = yield* git.statusDetailsLocal(cwd);
+          if (!state.isRepo || state.hasWorkingTreeChanges) return null;
+          return (yield* git.resolveCommit({ cwd, revision: "HEAD" })).commitSha;
+        },
+        Effect.orElseSucceed(() => null),
+      ),
       autoBorrow: lendingSettings.pipe(
         Effect.map((settings) => settings._tag === "Some" && settings.value.autoBorrow),
-      ),
-      trackBorrowed: Effect.fn("LendingPolicy.trackBorrowed")((key, stop) =>
-        Ref.update(borrowed, (current) => new Map(current).set(key, stop)),
       ),
     });
   }),

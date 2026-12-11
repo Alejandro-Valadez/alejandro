@@ -788,50 +788,71 @@ it.live("a thread whose subagents were stopped moves with their task and their w
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("a thread outside git does not arrive without its files", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
-      const laptopFolder = path.join(root, "laptop-scratch");
-      const boxFolder = path.join(root, "box-scratch");
-      yield* fileSystem.makeDirectory(laptopFolder);
-      yield* fileSystem.makeDirectory(boxFolder);
-      yield* fileSystem.writeFileString(path.join(laptopFolder, "notes.md"), "# findings\n");
-      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const b = yield* serveBox(boxFolder, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopFolder, turns);
-      yield* linkTo(a.links, b, "full-access");
-      yield* seedThread(a, laptopFolder);
+it.live.each([false, true])(
+  "a plain folder moves only with explicit conversation-only consent (%s)",
+  (conversationOnly) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+        const laptopFolder = path.join(root, "laptop-scratch");
+        const boxFolder = path.join(root, "box-scratch");
+        yield* fileSystem.makeDirectory(laptopFolder);
+        yield* fileSystem.makeDirectory(boxFolder);
+        yield* fileSystem.writeFileString(path.join(laptopFolder, "notes.md"), "# findings\n");
+        yield* fileSystem.writeFileString(path.join(boxFolder, "notes.md"), "# destination copy\n");
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxFolder, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopFolder, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopFolder);
 
-      // The picker offers no destination it would refuse once accepted.
-      expect(yield* a.handoff.options(threadId)).toEqual([
-        {
-          environmentId: box.environmentId,
-          label: "Box",
-          projectId: null,
-          reason: "This thread's folder is not a Git repository with a commit, so it cannot move.",
-        },
-      ]);
-      const started = yield* Effect.result(
-        a.handoff.start({
-          threadId,
-          environmentId: box.environmentId,
-          projectId: ProjectId.make("project:box"),
-        }),
-      );
-      const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
-      // Either the move is refused, or the thread arrives with the folder's files.
-      if (moved?.state !== "departed") {
-        expect(started._tag).toBe("Failure");
-        return;
-      }
-      const there = yield* idle(b.orchestrator, moved.threadId);
-      const cwd = there.thread.worktreePath ?? boxFolder;
-      expect(yield* fileSystem.exists(path.join(cwd, "notes.md"))).toBe(true);
-    }),
-  ).pipe(Effect.provide(layerTestHost)),
+        // Normal moves still require their files; conversation-only moves require a project choice.
+        expect(yield* a.handoff.options(threadId, conversationOnly)).toEqual([
+          {
+            environmentId: box.environmentId,
+            label: "Box",
+            projectId: null,
+            reason: conversationOnly
+              ? "Choose the project whose files are already on this machine."
+              : "This thread's folder is not a Git repository with a commit, so it cannot move.",
+            ...(conversationOnly
+              ? {
+                  projectSelectionRequired: true,
+                  projectChoices: [
+                    expect.objectContaining({ id: "project:box", workspaceRoot: boxFolder }),
+                  ],
+                }
+              : {}),
+          },
+        ]);
+        const started = yield* Effect.result(
+          a.handoff.start({
+            threadId,
+            environmentId: box.environmentId,
+            projectId: ProjectId.make("project:box"),
+            conversationOnly,
+          }),
+        );
+        const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        if (!conversationOnly) {
+          expect(started._tag).toBe("Failure");
+          expect(moved?.state).not.toBe("departed");
+          return;
+        }
+        expect(started._tag).toBe("Success");
+        if (moved?.state !== "departed") throw new Error("Expected conversation to move");
+        const there = yield* idle(b.orchestrator, moved.threadId);
+        expect(there.messages.some((message) => message.text.includes("LAPTOP_QUESTION"))).toBe(
+          true,
+        );
+        expect(yield* fileSystem.readFileString(path.join(boxFolder, "notes.md"))).toBe(
+          "# destination copy\n",
+        );
+        expect(yield* fileSystem.exists(path.join(boxFolder, ".git"))).toBe(false);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 /** A second repository each side's project tracks beside its root, cloned from one origin. */

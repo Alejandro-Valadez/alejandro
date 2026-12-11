@@ -7,7 +7,11 @@ const claude = ProviderDriverKind.make("claudeAgent");
 const codex = ProviderDriverKind.make("codex");
 const here = [
   { instanceId: ProviderInstanceId.make("claudeAgent"), driver: claude, displayName: "Claude" },
-  { instanceId: ProviderInstanceId.make("claudeAgent_hub"), driver: claude, displayName: "Claude Hub" },
+  {
+    instanceId: ProviderInstanceId.make("claudeAgent_hub"),
+    driver: claude,
+    displayName: "Claude Hub",
+  },
   { instanceId: ProviderInstanceId.make("codex_hub"), driver: codex, displayName: "Codex Hub" },
 ];
 
@@ -35,7 +39,17 @@ describe("matchProviderInstance", () => {
       })?.instanceId,
     ).toBe("claudeAgent");
     expect(
-      matchProviderInstance(here, { instanceId: ProviderInstanceId.make("cursor"), driver: ProviderDriverKind.make("cursor") }),
+      matchProviderInstance(here, {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        driver: codex,
+        displayName: null,
+      })?.instanceId,
+    ).toBe("codex_hub");
+    expect(
+      matchProviderInstance(here, {
+        instanceId: ProviderInstanceId.make("cursor"),
+        driver: ProviderDriverKind.make("cursor"),
+      }),
     ).toBeUndefined();
   });
 });

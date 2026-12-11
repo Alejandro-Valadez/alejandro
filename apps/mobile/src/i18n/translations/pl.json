@@ -15187,5 +15187,15 @@
       "v": "v"
     },
     "% wykorzystano do tej pory"
-  ]
+  ],
+  "d7e8ecca12b8195f": "Połączone komputery",
+  "78919f70690dca1d": "Użyczaj tej maszyny, gdy jest bezczynna",
+  "822f270addc87a09": "Udostępniaj zasoby tylko przy zasilaniu sieciowym, po 10 minutach bezczynności i poza godzinami zajęć.",
+  "0ea1d3060c625331": "Pożyczaj bezczynne połączone maszyny",
+  "b1d3c473fb34656f": "Gdy tej maszynie brakuje pamięci lub CPU, delegowane zadania bez wskazanej maszyny trafiają do połączonej maszyny, która użycza mocy.",
+  "729e9d00ebec5e32": "Przenoszona jest tylko rozmowa. Pliki w miejscu docelowym pozostają bez zmian. Ta kopia staje się dostępna tylko do odczytu.",
+  "133c85201bcbbd61": "Pliki są już na urządzeniu docelowym; przenieś tylko rozmowę.",
+  "200fab0f6c8407fb": "Przenieś tylko rozmowę",
+  "056f2f1ec75fa674": "Przenoszona jest tylko rozmowa. Pliki w miejscu docelowym pozostają bez zmian. Ta kopia staje się dostępna tylko do odczytu.",
+  "311a50af4fb5707c": "Pliki są już na urządzeniu docelowym; przenieś tylko rozmowę."
 }

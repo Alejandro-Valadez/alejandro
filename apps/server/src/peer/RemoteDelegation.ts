@@ -47,6 +47,7 @@ import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as LendingPolicy from "../background/LendingPolicy.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { matchProviderInstance } from "../provider/providerInstanceMatch.ts";
@@ -101,7 +102,7 @@ export class RemoteDelegation extends Context.Service<
           readonly environmentId: EnvironmentId;
         };
         /** Runs there only while that machine lends its compute. */
-        readonly borrowed?: boolean;
+        readonly borrowed?: { readonly headCommit: string };
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
     /**
@@ -111,7 +112,7 @@ export class RemoteDelegation extends Context.Service<
     readonly borrow: (
       scope: ThreadScope,
       input: OrchestratorMcpDelegateTaskInput,
-    ) => Effect.Effect<Option.Option<{ readonly taskId: NodeId }>>;
+    ) => Effect.Effect<Option.Option<{ readonly taskId: NodeId }>, OrchestratorMcpFailure>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
@@ -368,7 +369,8 @@ const make = Effect.gen(function* () {
               inheritedOptions,
               providerOptionDescriptors(
                 (yield* providerRegistry.getProviders).find(
-                  (provider) => provider.instanceId === instanceId,
+                  (provider) =>
+                    provider.instanceId === (inheritedProvider?.instanceId ?? instanceId),
                 ),
               ),
             ));
@@ -401,6 +403,7 @@ const make = Effect.gen(function* () {
         target.environmentId,
         {
           projectId,
+          ...(input.borrowed === undefined ? {} : { workspaceStrategy: { type: "root" as const } }),
           title,
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
@@ -412,7 +415,7 @@ const make = Effect.gen(function* () {
             environmentId: hereId,
             threadId: parent.thread.id,
             title: parent.thread.title,
-            ...(input.borrowed === true ? { borrowed: true } : {}),
+            ...(input.borrowed === undefined ? {} : { borrowed: input.borrowed }),
           },
         },
       );
@@ -1194,6 +1197,20 @@ const make = Effect.gen(function* () {
 
   const borrow: RemoteDelegation["Service"]["borrow"] = Effect.fn("RemoteDelegation.borrow")(
     function* (scope, input) {
+      const policy = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
+      if (Option.isNone(policy)) return Option.none();
+      const parent = yield* threads
+        .getThreadRecords(scope.thread.threadId, [])
+        .pipe(Effect.orElseSucceed(() => undefined));
+      if (parent === undefined) return Option.none();
+      const project = yield* projects
+        .getById(parent.thread.projectId)
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      if (Option.isNone(project)) return Option.none();
+      const headCommit = yield* policy.value.workspaceHead(
+        parent.thread.worktreePath ?? project.value.workspaceRoot,
+      );
+      if (headCommit === null) return Option.none();
       const reachable = (yield* links.list.pipe(Effect.orElseSucceed(() => []))).filter(
         (link) => link.status === "reachable",
       );
@@ -1201,7 +1218,13 @@ const make = Effect.gen(function* () {
         const lending = yield* forwarding
           .call(scope, EnvironmentToolkit.tools.t3_environment_read, link.environmentId, {})
           .pipe(
-            Effect.map((read) => read.machine?.lending?.available === true),
+            Effect.map(
+              (read) =>
+                read.machine?.lending?.available === true &&
+                read.machine.memoryAvailableGb >= 3 &&
+                read.machine.pressure.memory === "none" &&
+                read.machine.pressure.cpu === "none",
+            ),
             Effect.orElseSucceed(() => false),
           );
         if (!lending) continue;
@@ -1209,14 +1232,23 @@ const make = Effect.gen(function* () {
         const delegated = yield* delegate(scope, {
           ...input,
           target: { ...input.target, environmentId: link.environmentId },
-          borrowed: true,
+          borrowed: { headCommit },
         }).pipe(
-          Effect.map(Option.some),
-          Effect.catch((error) =>
-            Effect.logInfo("lending.borrow-refused", {
-              environmentId: link.environmentId,
-              message: error.message,
-            }).pipe(Effect.as(Option.none())),
+          Effect.asSome,
+          // A lost launch reply may already have started work. Never launch a second copy locally.
+          Effect.catchIf(
+            (error) =>
+              [
+                "target_required",
+                "provider_unavailable",
+                "capability_denied",
+                "invalid_request",
+              ].includes(error.code),
+            (error) =>
+              Effect.logInfo("lending.borrow-refused", {
+                environmentId: link.environmentId,
+                code: error.code,
+              }).pipe(Effect.as(Option.none())),
           ),
         );
         if (Option.isSome(delegated)) return delegated;
