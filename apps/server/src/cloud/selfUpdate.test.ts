@@ -360,13 +360,18 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const accepted = yield* Deferred.make<void>();
       const { selfUpdate, order } = yield* makeHarness({
         beforeDownload: Deferred.await(releaseDownload),
-        requestUpdate: () =>
-          Effect.sync(() => {
-            order.push("accept");
-          }).pipe(Effect.andThen(Deferred.succeed(accepted, undefined)), Effect.as("launcher-id")),
       });
 
-      const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, {
+      // The launcher accepts before the detached update writes its marker. Wait for the
+      // handoff callback so teardown cannot remove the runtime directory during that write.
+      const observed = ServerSelfUpdate.ServerSelfUpdate.of({
+        ...selfUpdate,
+        update: (input, progress) =>
+          selfUpdate.update(input, progress, () =>
+            Deferred.succeed(accepted, undefined).pipe(Effect.asVoid),
+          ),
+      });
+      const consumed = yield* ServerSelfUpdate.updateProgressStream(observed, {
         targetVersion: "1.1.0",
       }).pipe(
         Stream.tap((event) =>
