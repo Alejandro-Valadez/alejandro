@@ -143,6 +143,15 @@ describe("buildProjectGroups", () => {
         settings: settings(mode, { [derivePhysicalProjectKey(projects[0]!)]: "separate" }),
         preferredEnvironmentId: remoteEnvironmentId,
       });
+      const defaultGroups = buildProjectGroups({
+        projects,
+        groupScratchProjects: true,
+        settings: { ...settings(mode), defaultNewThreadEnvironmentId: remoteEnvironmentId },
+        preferredEnvironmentId: environmentId,
+      });
+      expect(
+        defaultGroups.find((group) => group.representative.isScratch)?.representative.environmentId,
+      ).toBe(remoteEnvironmentId);
       expect(groups).toHaveLength(3);
       const scratch = groups.find((group) => group.representative.isScratch)!;
       expect(scratch.label).toBe("No project");

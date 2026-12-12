@@ -143,6 +143,7 @@ import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
+import { usePeerLinkHosts } from "~/state/peerLinks";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -2438,6 +2439,7 @@ export function MaintenanceSettingsPanel() {
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const hasServerTargets = connectedEnvironments.length > 0;
+  const peerLinksAvailable = usePeerLinkHosts().length > 0;
 
   return (
     <SettingsPageContainer>
@@ -2541,6 +2543,42 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        {peerLinksAvailable ? (
+          <>
+            <SettingsRow
+              serverScoped
+              settingKeys={["computeLending"]}
+              {...setting("compute-lending")}
+              description={gt`Linked machines may run delegated tasks here while this computer is plugged in, idle for ${{ minutes: settings.computeLending.idleMinutes }} minutes, and outside school hours. Their work stops as soon as you come back or unplug.`}
+              control={
+                <ScopedSwitch
+                  settingKeys={["computeLending"]}
+                  checked={settings.computeLending.enabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ computeLending: { enabled: Boolean(checked) } })
+                  }
+                  aria-label={gt`Lend this machine when idle`}
+                />
+              }
+            />
+            <SettingsRow
+              serverScoped
+              settingKeys={["computeLending"]}
+              {...setting("compute-borrowing")}
+              description={gt`When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.`}
+              control={
+                <ScopedSwitch
+                  settingKeys={["computeLending"]}
+                  checked={settings.computeLending.autoBorrow}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ computeLending: { autoBorrow: Boolean(checked) } })
+                  }
+                  aria-label={gt`Borrow idle linked machines`}
+                />
+              }
+            />
+          </>
+        ) : null}
       </SettingsSection>
 
       <StorageCleanupSections />

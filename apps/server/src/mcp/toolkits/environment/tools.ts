@@ -29,6 +29,7 @@ const PreferenceFields = {
   newWorktreesStartFromOrigin: ServerSettings.fields.newWorktreesStartFromOrigin,
   enableProviderUpdateChecks: ServerSettings.fields.enableProviderUpdateChecks,
   backgroundActivity: Schema.Struct({ profile: BackgroundActivityProfileSelection }),
+  computeLending: ServerSettings.fields.computeLending,
   sourceControlWritingStyle: Schema.Struct({
     mode: Schema.String,
     followChangeRequestTemplates: Schema.Boolean,
@@ -64,6 +65,13 @@ const Machine = Schema.Struct({
   memoryAvailableGb: Schema.Number,
   memoryTotalGb: Schema.Number,
   diskFreeGb: Schema.NullOr(Schema.Number),
+  /** Absent from older servers. */
+  lending: Schema.optionalKey(
+    Schema.Struct({ available: Schema.Boolean, reason: Schema.String }).annotate({
+      description:
+        "Whether this machine runs borrowed work for linked machines now. `reason` says why not.",
+    }),
+  ),
 });
 const EnvironmentReadTool = Tool.make("t3_environment_read", {
   ...shared,
@@ -92,6 +100,7 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
     newWorktreesStartFromOrigin: ServerSettingsPatch.fields.newWorktreesStartFromOrigin,
     enableProviderUpdateChecks: ServerSettingsPatch.fields.enableProviderUpdateChecks,
     backgroundActivity: Schema.optionalKey(Schema.Struct({ profile: BackgroundActivityProfile })),
+    computeLending: ServerSettingsPatch.fields.computeLending,
     sourceControlWritingStyle: ServerSettingsPatch.fields.sourceControlWritingStyle,
   }),
   success: Schema.Struct(PreferenceFields),

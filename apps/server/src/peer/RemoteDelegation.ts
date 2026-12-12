@@ -35,6 +35,7 @@ import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentPro
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
+import { EnvironmentToolkit } from "../mcp/toolkits/environment/tools.ts";
 import {
   providerOptionDescriptors,
   resolveInteractionMode,
@@ -46,8 +47,10 @@ import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as LendingPolicy from "../background/LendingPolicy.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { matchProviderInstance } from "@t3tools/shared/providerInstanceMatch";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
@@ -98,8 +101,18 @@ export class RemoteDelegation extends Context.Service<
         readonly target: NonNullable<OrchestratorMcpDelegateTaskInput["target"]> & {
           readonly environmentId: EnvironmentId;
         };
+        /** Runs there only while that machine lends its compute. */
+        readonly borrowed?: { readonly headCommit: string };
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
+    /**
+     * Delegates the task to a linked machine that lends its compute now and has
+     * this project, or returns none so the caller runs it here.
+     */
+    readonly borrow: (
+      scope: ThreadScope,
+      input: OrchestratorMcpDelegateTaskInput,
+    ) => Effect.Effect<Option.Option<{ readonly taskId: NodeId }>, OrchestratorMcpFailure>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
@@ -236,6 +249,7 @@ const make = Effect.gen(function* () {
       readonly driverKind: ProviderDriverKind;
       readonly providerInstanceId: ProviderInstanceId | undefined;
       readonly inheritedInstanceId: ProviderInstanceId;
+      readonly inheritedDisplayName?: string | undefined;
     },
   ) {
     const { providers } = yield* forwarding.call(scope, RemoteCapabilitiesTool, environmentId, {});
@@ -254,10 +268,18 @@ const make = Effect.gen(function* () {
     const candidates = providers.filter(
       (provider) => provider.driverKind === requested.driverKind && provider.canRunChildTask,
     );
-    const chosen =
-      candidates.find(
-        (provider) => provider.providerInstanceId === requested.inheritedInstanceId,
-      ) ?? candidates[0];
+    const chosen = matchProviderInstance(
+      candidates.map((provider) => ({
+        ...provider,
+        instanceId: provider.providerInstanceId,
+        driver: provider.driverKind,
+      })),
+      {
+        instanceId: requested.inheritedInstanceId,
+        driver: requested.driverKind,
+        displayName: requested.inheritedDisplayName,
+      },
+    );
     if (chosen === undefined) {
       return yield* new OrchestratorMcpFailure({
         code: "provider_unavailable",
@@ -306,16 +328,25 @@ const make = Effect.gen(function* () {
       // The provider and model inherit as they do for a task here. Another
       // provider there has no model to inherit, so the caller names one.
       const inherited = parent.thread.modelSelection;
+      // Instance ids are per-machine, so an inherited one maps to its driver's instance there.
+      const inheritedProvider =
+        target.driverKind === undefined && target.providerInstanceId === undefined
+          ? (yield* providerRegistry.getProviders).find(
+              (provider) => provider.instanceId === inherited.instanceId,
+            )
+          : undefined;
+      const driverKind = target.driverKind ?? inheritedProvider?.driver;
       const instanceId =
-        target.driverKind === undefined
+        driverKind === undefined
           ? (target.providerInstanceId ?? inherited.instanceId)
           : yield* resolveRemoteInstance(scope, target.environmentId, {
-              driverKind: target.driverKind,
+              driverKind,
               providerInstanceId: target.providerInstanceId,
               inheritedInstanceId: inherited.instanceId,
+              inheritedDisplayName: inheritedProvider?.displayName,
             });
-      const model =
-        target.model ?? (instanceId === inherited.instanceId ? inherited.model : undefined);
+      const inheritsModel = instanceId === inherited.instanceId || inheritedProvider !== undefined;
+      const model = target.model ?? (inheritsModel ? inherited.model : undefined);
       if (model === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: "target_required",
@@ -323,9 +354,7 @@ const make = Effect.gen(function* () {
         });
       }
       const inheritedOptions =
-        instanceId === inherited.instanceId && model === inherited.model
-          ? inherited.options
-          : undefined;
+        inheritsModel && model === inherited.model ? inherited.options : undefined;
       // Only full access may pick an agent's own mode there, and the other side cannot see
       // that this thread already runs in one. Below that the task starts in the agent's default.
       const options =
@@ -341,7 +370,8 @@ const make = Effect.gen(function* () {
               inheritedOptions,
               providerOptionDescriptors(
                 (yield* providerRegistry.getProviders).find(
-                  (provider) => provider.instanceId === instanceId,
+                  (provider) =>
+                    provider.instanceId === (inheritedProvider?.instanceId ?? instanceId),
                 ),
               ),
             ));
@@ -374,6 +404,7 @@ const make = Effect.gen(function* () {
         target.environmentId,
         {
           projectId,
+          ...(input.borrowed === undefined ? {} : { workspaceStrategy: { type: "root" as const } }),
           title,
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
@@ -385,6 +416,7 @@ const make = Effect.gen(function* () {
             environmentId: hereId,
             threadId: parent.thread.id,
             title: parent.thread.title,
+            ...(input.borrowed === undefined ? {} : { borrowed: input.borrowed }),
           },
         },
       );
@@ -1164,7 +1196,69 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  const borrow: RemoteDelegation["Service"]["borrow"] = Effect.fn("RemoteDelegation.borrow")(
+    function* (scope, input) {
+      const policy = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
+      if (Option.isNone(policy)) return Option.none();
+      const parent = yield* threads
+        .getThreadRecords(scope.thread.threadId, [])
+        .pipe(Effect.orElseSucceed(() => undefined));
+      if (parent === undefined) return Option.none();
+      const project = yield* projects
+        .getById(parent.thread.projectId)
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      if (Option.isNone(project)) return Option.none();
+      const headCommit = yield* policy.value.workspaceHead(
+        parent.thread.worktreePath ?? project.value.workspaceRoot,
+      );
+      if (headCommit === null) return Option.none();
+      const reachable = (yield* links.list.pipe(Effect.orElseSucceed(() => []))).filter(
+        (link) => link.status === "reachable",
+      );
+      for (const link of reachable) {
+        const lending = yield* forwarding
+          .call(scope, EnvironmentToolkit.tools.t3_environment_read, link.environmentId, {})
+          .pipe(
+            Effect.map(
+              (read) =>
+                read.machine?.lending?.available === true &&
+                read.machine.memoryAvailableGb >= 3 &&
+                read.machine.pressure.memory === "none" &&
+                read.machine.pressure.cpu === "none",
+            ),
+            Effect.orElseSucceed(() => false),
+          );
+        if (!lending) continue;
+        // A machine without this project, or one that stopped lending meanwhile, refuses.
+        const delegated = yield* delegate(scope, {
+          ...input,
+          target: { ...input.target, environmentId: link.environmentId },
+          borrowed: { headCommit },
+        }).pipe(
+          Effect.asSome,
+          // A lost launch reply may already have started work. Never launch a second copy locally.
+          Effect.catchIf(
+            (error) =>
+              [
+                "target_required",
+                "provider_unavailable",
+                "capability_denied",
+                "invalid_request",
+              ].includes(error.code),
+            (error) =>
+              Effect.logInfo("lending.borrow-refused", {
+                environmentId: link.environmentId,
+                code: error.code,
+              }).pipe(Effect.as(Option.none())),
+          ),
+        );
+        if (Option.isSome(delegated)) return delegated;
+      }
+      return Option.none();
+    },
+  );
+
+  return RemoteDelegation.of({ delegate, borrow, followUp, cancel, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

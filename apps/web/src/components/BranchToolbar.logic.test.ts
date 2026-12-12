@@ -2,6 +2,7 @@ import { EnvironmentId, ProviderInstanceId, RunId, type VcsRef } from "@t3tools/
 import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import {
+  canAutoMoveToMachine,
   isWorktreeChangeBlocked,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
@@ -291,5 +292,22 @@ describe("resolveConfirmedSelectedRef", () => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,
     );
+  });
+});
+
+describe("canAutoMoveToMachine", () => {
+  const source = "agentbox" as EnvironmentId;
+  const laptop = "laptop" as EnvironmentId;
+  it("can stay on the source without a handoff", () => {
+    expect(canAutoMoveToMachine(source, source, [])).toBe(true);
+  });
+  it("requires a linked destination that accepts the project", () => {
+    const target = { environmentId: laptop, reason: null };
+    expect(canAutoMoveToMachine(source, laptop, [target])).toBe(true);
+    expect(canAutoMoveToMachine(source, laptop, [])).toBe(false);
+    expect(canAutoMoveToMachine(source, laptop, [{ ...target, reason: "offline" }])).toBe(false);
+    expect(
+      canAutoMoveToMachine(source, laptop, [{ ...target, projectSelectionRequired: true }]),
+    ).toBe(false);
   });
 });

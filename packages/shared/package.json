@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./providerInstanceMatch": {
+      "types": "./src/providerInstanceMatch.ts",
+      "import": "./src/providerInstanceMatch.ts"
+    },
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

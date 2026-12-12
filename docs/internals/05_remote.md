@@ -39,6 +39,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   layout command still runs only with a person's approval of its text, and for an agent only from
   a thread in Full access, both checked in
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
+- **The lender enforces compute lending.** A borrowed task (`delegatedFrom.borrowed`) is refused
+  and later interrupted by the machine it runs on, from that machine's own idle, power and blackout
+  state in [`LendingPolicy`](../../apps/server/src/background/LendingPolicy.ts). The borrower's
+  view of `lending.available` is only a hint, so a stale borrower cannot keep using a machine its
+  owner came back to. Idle time comes only from desktop telemetry, so a headless server never lends.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
 - **Clients read linked threads as standard thread streams.**

@@ -1,13 +1,21 @@
 import {
+  type AgentAttachmentCreateUploadUrlInput,
+  type ChatAttachment,
+  ChatAttachmentId,
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
+  isProviderSendTurnSupportedImageMimeType,
   linkOriginIsFenced,
   MessageId,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
+  type OrchestratorMcpImportedAttachment,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  type PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
   type RuntimeMode,
@@ -18,9 +26,11 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -32,11 +42,14 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
@@ -57,6 +70,18 @@ const LFS_DOWNLOAD_GUIDANCE =
 
 type HandoffState = OrchestrationV2ThreadHandoff["state"];
 
+/** Bytes one message adds to the import request, counted as the wire sends it. */
+const importedMessageBytes = (message: OrchestratorMcpImportedMessage) =>
+  Buffer.byteLength(JSON.stringify(message)) + 1;
+
+type ProviderImageMimeType = (typeof PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES)[number];
+
+/** A sent attachment's entry, sized as the wire sends it before its upload id is known. */
+const attachmentPlaceholder = (attachment: ChatAttachment): OrchestratorMcpImportedAttachment => ({
+  attachment,
+  sha256: "0".repeat(64),
+});
+
 /**
  * Moves a thread to a linked environment with its conversation and git work. One copy stays
  * live: this one takes no turns while moving and only reads once moved; a failed move releases
@@ -69,6 +94,7 @@ export class ThreadHandoff extends Context.Service<
     /** Where the thread can go: linked environments with a project of its repository. */
     readonly options: (
       threadId: ThreadId,
+      conversationOnly?: boolean,
     ) => Effect.Effect<ReadonlyArray<ThreadHandoffOption>, ThreadHandoffError>;
     /**
      * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
@@ -95,6 +121,8 @@ export class ThreadHandoff extends Context.Service<
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
       readonly turnItemId?: TurnItemId | undefined;
+      readonly conversationOnly?: boolean | undefined;
+      readonly continueOnDestination?: boolean | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
      * Declines the request `turnItemId`, cancels a move still waiting for its turn to end, or
@@ -201,6 +229,9 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const crypto = yield* Digest.Digest;
+  const config = yield* ServerConfig.ServerConfig;
+  const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -313,6 +344,7 @@ const make = Effect.gen(function* () {
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
     projectId: ProjectId,
+    conversationOnly = false,
   ) {
     const here = yield* projects.getById(projectId).pipe(
       Effect.map(Option.getOrUndefined),
@@ -323,7 +355,7 @@ const make = Effect.gen(function* () {
       here === undefined
         ? undefined
         : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
-    if (key === undefined) {
+    if (key === undefined && !conversationOnly) {
       return {
         projectId: null,
         projectSelectionRequired: true,
@@ -344,13 +376,21 @@ const make = Effect.gen(function* () {
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
-        if (repositoryIdentity?.canonicalKey === key) {
+        if (conversationOnly || repositoryIdentity?.canonicalKey === key) {
           matchesById.set(id, { id, title, workspaceRoot });
         }
       }
       cursor = page.nextCursor;
     }
     const matches = [...matchesById.values()];
+    if (conversationOnly) {
+      return {
+        projectId: null,
+        projectSelectionRequired: true,
+        projectChoices: matches,
+        reason: "Choose the project whose files are already on this machine.",
+      } as const;
+    }
     if (matches.length === 1) return { projectId: matches[0]!.id, reason: null } as const;
     return {
       projectId: null,
@@ -476,47 +516,20 @@ const make = Effect.gen(function* () {
     return reportMessages(summary, [...sections, ...missing, ...inventory]);
   };
 
-  const conversation = (threadId: ThreadId, reports: ReadonlyArray<string>) =>
-    threads
+  const conversation = Effect.fn("ThreadHandoff.conversation")(function* (
+    threadId: ThreadId,
+    reports: ReadonlyArray<string>,
+    requireComplete: boolean,
+    sendAttachment: (
+      attachment: ChatAttachment,
+    ) => Effect.Effect<OrchestratorMcpImportedAttachment | null, ThreadHandoffError>,
+  ) {
+    const records = yield* threads
       .getThreadRecords(threadId, ["messages"], {
         messageRoles: ["user", "assistant"],
-        recentMessageLimit: 2_000,
+        recentMessageLimit: requireComplete ? 2_001 : 2_000,
       })
       .pipe(
-        Effect.flatMap((records) =>
-          DateTime.now.pipe(
-            Effect.map((now) => {
-              const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
-                role: "assistant",
-                text,
-                createdAt: DateTime.formatIso(now),
-              }));
-              let bytes = messages.reduce(
-                (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
-                0,
-              );
-              for (const message of records.messages.toReversed()) {
-                if (messages.length === 2_000) break;
-                if (
-                  message.streaming ||
-                  message.notification !== undefined ||
-                  message.delegatedCompletion !== undefined ||
-                  message.text.trim() === ""
-                )
-                  continue;
-                const imported = {
-                  role: message.role === "user" ? ("user" as const) : ("assistant" as const),
-                  text: message.text.slice(0, 200_000),
-                  createdAt: DateTime.formatIso(message.createdAt),
-                };
-                bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
-                if (bytes > 4 * 1024 * 1024) break;
-                messages.push(imported);
-              }
-              return messages.reverse();
-            }),
-          ),
-        ),
         Effect.mapError(
           (cause) =>
             new ThreadHandoffError({
@@ -526,22 +539,75 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+    const tooLarge = () =>
+      new ThreadHandoffError({
+        reason: "refused",
+        message:
+          "This conversation exceeds the move's history limit. Keep a complete archive before moving it.",
+      });
+    if (requireComplete && records.messages.length > 2_000) return yield* tooLarge();
+    const now = yield* DateTime.now;
+    const messages: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
+      role: "assistant",
+      text,
+      createdAt: DateTime.formatIso(now),
+    }));
+    const carried: Array<ReadonlyArray<ChatAttachment>> = reports.map(() => []);
+    let bytes = messages.reduce((sum, message) => sum + importedMessageBytes(message), 0);
+    for (const message of records.messages.toReversed()) {
+      if (
+        message.streaming ||
+        message.notification !== undefined ||
+        message.delegatedCompletion !== undefined ||
+        (message.text.trim() === "" && message.attachments.length === 0)
+      )
+        continue;
+      if (messages.length === 2_000 || (requireComplete && message.text.length > 200_000)) {
+        if (requireComplete) return yield* tooLarge();
+        break;
+      }
+      const imported = {
+        role: message.role === "user" ? ("user" as const) : ("assistant" as const),
+        text: message.text.slice(0, 200_000),
+        createdAt: DateTime.formatIso(message.createdAt),
+      };
+      bytes += importedMessageBytes(
+        message.attachments.length === 0
+          ? imported
+          : { ...imported, attachments: message.attachments.map(attachmentPlaceholder) },
+      );
+      if (bytes > 4 * 1024 * 1024) {
+        if (requireComplete) return yield* tooLarge();
+        break;
+      }
+      messages.push(imported);
+      carried.push(message.attachments);
+    }
+    // Only messages that made the cut upload their files.
+    return yield* Effect.forEach(
+      messages,
+      (message, index) =>
+        carried[index]!.length === 0
+          ? Effect.succeed(message)
+          : Effect.forEach(carried[index]!, sendAttachment, { concurrency: 4 }).pipe(
+              Effect.map((sent) => ({
+                ...message,
+                attachments: sent.filter((attachment) => attachment !== null),
+              })),
+            ),
+      { concurrency: 1 },
+    ).pipe(Effect.map((sent) => sent.toReversed()));
+  });
 
-  /** Uploads the bundle there through its signed upload route. */
-  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+  /** Uploads bytes there through its signed upload route, as a pending attachment. */
+  const uploadBytes = Effect.fn("ThreadHandoff.uploadBytes")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
-    packed: HandoffGit.HandoffPackage,
+    upload: typeof AgentAttachmentCreateUploadUrlInput.Type,
+    bytes: Uint8Array,
   ) {
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name: `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType: "application/x-git-bundle",
-          sizeBytes: packed.bundleBytes,
-        },
-      })
+      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, { upload })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
       .resolve(environmentId)
@@ -550,20 +616,10 @@ const make = Effect.gen(function* () {
           (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
         ),
       );
-    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ThreadHandoffError({
-            reason: "failed",
-            message: "The bundle could not be read.",
-            cause,
-          }),
-      ),
-    );
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, "application/x-git-bundle")),
+          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, upload.mimeType)),
         ),
       )
       .pipe(
@@ -588,6 +644,93 @@ const make = Effect.gen(function* () {
     }
     return prepared.attachmentId;
   });
+
+  /** Uploads the bundle there. */
+  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    environmentId: EnvironmentId,
+    packed: HandoffGit.HandoffPackage,
+  ) {
+    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "failed",
+            message: "The bundle could not be read.",
+            cause,
+          }),
+      ),
+    );
+    return yield* uploadBytes(
+      scope,
+      environmentId,
+      {
+        type: "file",
+        name: `${packed.snapshot.slice(0, 12)}.bundle`,
+        mimeType: "application/x-git-bundle",
+        sizeBytes: packed.bundleBytes,
+      },
+      bytes,
+    );
+  });
+
+  /**
+   * Uploads one attachment of a moved message there, with the digest it must arrive with. One
+   * that cannot go (gone here, or a type or size the upload route refuses) is left behind,
+   * unless the move must be complete.
+   */
+  const sendAttachment =
+    (
+      scope: McpInvocationContext.McpThreadInvocationScope,
+      environmentId: EnvironmentId,
+      requireComplete: boolean,
+    ) =>
+    (attachment: ChatAttachment) =>
+      Effect.gen(function* () {
+        const cannot = (why: string) =>
+          requireComplete
+            ? Effect.fail(
+                new ThreadHandoffError({
+                  reason: "refused",
+                  message: `Attachment '${attachment.name}' cannot move: ${why}.`,
+                }),
+              )
+            : Effect.succeed(null);
+        const upload: typeof AgentAttachmentCreateUploadUrlInput.Type | null =
+          attachment.type === "image" &&
+          isProviderSendTurnSupportedImageMimeType(attachment.mimeType) &&
+          attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
+            ? {
+                type: "image",
+                name: attachment.name,
+                mimeType: attachment.mimeType.toLowerCase() as ProviderImageMimeType,
+                sizeBytes: attachment.sizeBytes,
+              }
+            : attachment.type === "file" &&
+                attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES
+              ? {
+                  type: "file",
+                  name: attachment.name,
+                  mimeType: attachment.mimeType,
+                  sizeBytes: attachment.sizeBytes,
+                }
+              : null;
+        if (upload === null) return yield* cannot("too large or not a kind that can move");
+        const file = resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+        const bytes =
+          file === null
+            ? null
+            : yield* fileSystem.readFile(file).pipe(Effect.orElseSucceed(() => null));
+        if (bytes === null || bytes.byteLength !== attachment.sizeBytes) {
+          return yield* cannot("its file is missing on this machine");
+        }
+        const sha256 = Hex.encode(yield* crypto.digest(Digest.sha256, bytes).pipe(Effect.orDie));
+        const id = yield* uploadBytes(scope, environmentId, upload, bytes);
+        return {
+          attachment: { ...attachment, id: ChatAttachmentId.make(id) },
+          sha256,
+        } satisfies OrchestratorMcpImportedAttachment;
+      });
 
   /** The move itself, from `departing`: package, send, import, then mark departed. */
   const recovering = new Map<ThreadId, string>();
@@ -676,7 +819,7 @@ const make = Effect.gen(function* () {
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
       const packed =
-        cwd === undefined
+        cwd === undefined || handoff.conversationOnly === true
           ? undefined
           : yield* git
               .pack({
@@ -720,19 +863,42 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
+      // Instance ids are per-machine, so name the driver for the other side to match.
+      const sentProvider = Option.isNone(providerRegistry)
+        ? undefined
+        : (yield* providerRegistry.value.getProviders).find(
+            (provider) => provider.instanceId === thread.modelSelection.instanceId,
+          );
       const importArgs = {
         source: {
           environmentId: hereId,
           threadId,
           handoffId: handoff.handoffId,
+          ...(sentProvider === undefined
+            ? {}
+            : {
+                providerDriver: sentProvider.driver,
+                ...(sentProvider.displayName === undefined
+                  ? {}
+                  : { providerDisplayName: sentProvider.displayName }),
+              }),
         },
         projectId,
         title: thread.title,
         modelSelection: thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
-        messages: yield* conversation(threadId, subagentReports(subagents, extras)),
-        continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+        messages: yield* conversation(
+          threadId,
+          subagentReports(subagents, extras),
+          handoff.continueOnDestination === false,
+          sendAttachment(scope, handoff.environmentId, handoff.continueOnDestination === false),
+        ),
+        ...(handoff.continueOnDestination === false
+          ? {}
+          : {
+              continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice,
+            }),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
@@ -834,7 +1000,7 @@ const make = Effect.gen(function* () {
     );
 
   const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
-    function* (threadId) {
+    function* (threadId, conversationOnly = false) {
       const records = yield* threads.getThreadRecords(threadId, []).pipe(
         Effect.mapError(
           (cause) =>
@@ -857,7 +1023,7 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         ));
       // The move would refuse it once accepted, so no destination is offered.
-      const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
+      const notGit = !conversationOnly && cwd !== undefined && !(yield* git.canPack(cwd));
       return yield* Effect.forEach(
         listed,
         (link) =>
@@ -887,6 +1053,7 @@ const make = Effect.gen(function* () {
               scopeFor(records.thread),
               link.environmentId,
               records.thread.projectId,
+              conversationOnly,
             ).pipe(
               Effect.map((match) => ({ ...destination, ...match })),
               Effect.catch((error) =>
@@ -1080,6 +1247,11 @@ const make = Effect.gen(function* () {
         });
       }
       // The project the agent named holds only for the machine it suggested.
+      if (input.conversationOnly === true && input.projectId === undefined)
+        return yield* new ThreadHandoffError({
+          reason: "project_required",
+          message: "Choose the destination project whose files are already present.",
+        });
       const projectHint =
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
@@ -1104,6 +1276,8 @@ const make = Effect.gen(function* () {
         environmentId: input.environmentId,
         label: link.label,
         projectId,
+        ...(input.conversationOnly === true ? { conversationOnly: true } : {}),
+        ...(input.continueOnDestination === false ? { continueOnDestination: false } : {}),
         ...(request?.continuationPrompt === undefined
           ? {}
           : { continuationPrompt: request.continuationPrompt }),

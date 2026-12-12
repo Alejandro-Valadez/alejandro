@@ -2,6 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  type ChatAttachment,
+  ChatAttachmentId,
   CommandId,
   EnvironmentId,
   EventId,
@@ -46,6 +48,8 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
+import { createAttachmentId, resolveAttachmentPath } from "../../attachmentStore.ts";
+import { importedMessageEvents } from "../../orchestration-v2/importedHistory.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import {
@@ -432,6 +436,7 @@ const makeLaptop = (
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       threads: Context.get(core, ThreadManagement.ThreadManagementService),
       handoff: Context.get(here, ThreadHandoff.ThreadHandoff),
+      attachmentsDir: Context.get(core, ServerConfig.ServerConfig).attachmentsDir,
     };
   });
 
@@ -788,7 +793,105 @@ it.live("a thread whose subagents were stopped moves with their task and their w
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("a thread outside git does not arrive without its files", () =>
+it.live.each([
+  { conversationOnly: false, continueOnDestination: true, oversized: false },
+  { conversationOnly: true, continueOnDestination: true, oversized: false },
+  { conversationOnly: true, continueOnDestination: false, oversized: false },
+  { conversationOnly: true, continueOnDestination: false, oversized: true },
+])(
+  "a plain folder moves only with consent ($conversationOnly), continuing: $continueOnDestination, oversized: $oversized",
+  ({ conversationOnly, continueOnDestination, oversized }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+        const laptopFolder = path.join(root, "laptop-scratch");
+        const boxFolder = path.join(root, "box-scratch");
+        yield* fileSystem.makeDirectory(laptopFolder);
+        yield* fileSystem.makeDirectory(boxFolder);
+        yield* fileSystem.writeFileString(path.join(laptopFolder, "notes.md"), "# findings\n");
+        yield* fileSystem.writeFileString(path.join(boxFolder, "notes.md"), "# destination copy\n");
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxFolder, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopFolder, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopFolder);
+        if (oversized) {
+          yield* a.sink.write({
+            events: importedMessageEvents({
+              prefix: "history-limit-test",
+              threadId,
+              index: 10,
+              message: {
+                role: "assistant",
+                text: "x".repeat(200_001),
+                createdAt: "2026-12-10T00:00:00.000Z",
+              },
+            }),
+          });
+        }
+
+        // Normal moves still require their files; conversation-only moves require a project choice.
+        expect(yield* a.handoff.options(threadId, conversationOnly)).toEqual([
+          {
+            environmentId: box.environmentId,
+            label: "Box",
+            projectId: null,
+            reason: conversationOnly
+              ? "Choose the project whose files are already on this machine."
+              : "This thread's folder is not a Git repository with a commit, so it cannot move.",
+            ...(conversationOnly
+              ? {
+                  projectSelectionRequired: true,
+                  projectChoices: [
+                    expect.objectContaining({ id: "project:box", workspaceRoot: boxFolder }),
+                  ],
+                }
+              : {}),
+          },
+        ]);
+        const started = yield* Effect.result(
+          a.handoff.start({
+            threadId,
+            environmentId: box.environmentId,
+            projectId: ProjectId.make("project:box"),
+            conversationOnly,
+            continueOnDestination,
+          }),
+        );
+        const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        if (oversized) {
+          expect(started._tag).toBe("Failure");
+          expect(moved?.state).not.toBe("departed");
+          const source = yield* a.orchestrator.getThreadProjection(threadId);
+          expect(source.messages.some((message) => message.text.length === 200_001)).toBe(true);
+          expect((yield* b.orchestrator.getShellSnapshot()).threads).toHaveLength(0);
+          return;
+        }
+        if (!conversationOnly) {
+          expect(started._tag).toBe("Failure");
+          expect(moved?.state).not.toBe("departed");
+          return;
+        }
+        expect(started._tag).toBe("Success");
+        if (moved?.state !== "departed") throw new Error("Expected conversation to move");
+        const there = continueOnDestination
+          ? yield* idle(b.orchestrator, moved.threadId)
+          : yield* b.orchestrator.getThreadProjection(moved.threadId);
+        if (!continueOnDestination) expect(there.runs).toEqual([]);
+        expect(there.messages.some((message) => message.text.includes("LAPTOP_QUESTION"))).toBe(
+          true,
+        );
+        expect(yield* fileSystem.readFileString(path.join(boxFolder, "notes.md"))).toBe(
+          "# destination copy\n",
+        );
+        expect(yield* fileSystem.exists(path.join(boxFolder, ".git"))).toBe(false);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a moved conversation brings its attachments byte for byte", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -798,38 +901,91 @@ it.live("a thread outside git does not arrive without its files", () =>
       const boxFolder = path.join(root, "box-scratch");
       yield* fileSystem.makeDirectory(laptopFolder);
       yield* fileSystem.makeDirectory(boxFolder);
-      yield* fileSystem.writeFileString(path.join(laptopFolder, "notes.md"), "# findings\n");
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const b = yield* serveBox(boxFolder, path.join(root, "box-state"), turns);
       const a = yield* makeLaptop(laptopFolder, turns);
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, laptopFolder);
-
-      // The picker offers no destination it would refuse once accepted.
-      expect(yield* a.handoff.options(threadId)).toEqual([
-        {
-          environmentId: box.environmentId,
-          label: "Box",
-          projectId: null,
-          reason: "This thread's folder is not a Git repository with a commit, so it cannot move.",
-        },
-      ]);
-      const started = yield* Effect.result(
-        a.handoff.start({
-          threadId,
-          environmentId: box.environmentId,
-          projectId: ProjectId.make("project:box"),
-        }),
-      );
-      const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
-      // Either the move is refused, or the thread arrives with the folder's files.
-      if (moved?.state !== "departed") {
-        expect(started._tag).toBe("Failure");
-        return;
+      const png = Uint8Array.from({ length: 4_096 }, (_, index) => (index * 31 + 7) % 256);
+      const report = new TextEncoder().encode("week 3 lab data\n");
+      const shot: ChatAttachment = {
+        type: "image",
+        id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+        name: "shot.png",
+        mimeType: "image/png",
+        sizeBytes: png.byteLength,
+      };
+      const notes: ChatAttachment = {
+        type: "file",
+        id: ChatAttachmentId.make(createAttachmentId(threadId, ".txt")!),
+        name: "lab.txt",
+        mimeType: "text/plain",
+        sizeBytes: report.byteLength,
+      };
+      for (const [attachment, bytes] of [
+        [shot, png],
+        [notes, report],
+      ] as const) {
+        const file = resolveAttachmentPath({ attachmentsDir: a.attachmentsDir, attachment })!;
+        yield* fileSystem.makeDirectory(path.dirname(file), { recursive: true });
+        yield* fileSystem.writeFile(file, bytes);
       }
-      const there = yield* idle(b.orchestrator, moved.threadId);
-      const cwd = there.thread.worktreePath ?? boxFolder;
-      expect(yield* fileSystem.exists(path.join(cwd, "notes.md"))).toBe(true);
+      yield* a.sink.write({
+        events: importedMessageEvents({
+          prefix: "attachment-test",
+          threadId,
+          index: 10,
+          message: {
+            role: "user",
+            text: "",
+            createdAt: "2026-12-10T00:00:00.000Z",
+            attachments: [shot, notes],
+          },
+        }),
+      });
+
+      yield* a.handoff.start({
+        threadId,
+        environmentId: box.environmentId,
+        projectId: ProjectId.make("project:box"),
+        conversationOnly: true,
+        continueOnDestination: false,
+      });
+      const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+      if (moved?.state !== "departed") throw new Error("Expected conversation to move");
+      const there = yield* b.orchestrator.getThreadProjection(moved.threadId);
+      const arrived = there.messages.find((message) => message.attachments.length > 0);
+      expect(
+        arrived?.attachments.map(({ type, name, mimeType, sizeBytes }) => ({
+          type,
+          name,
+          mimeType,
+          sizeBytes,
+        })),
+      ).toEqual([
+        { type: "image", name: "shot.png", mimeType: "image/png", sizeBytes: png.byteLength },
+        { type: "file", name: "lab.txt", mimeType: "text/plain", sizeBytes: report.byteLength },
+      ]);
+      const stored = yield* Effect.forEach(arrived!.attachments, (attachment) =>
+        fileSystem.readFile(
+          resolveAttachmentPath({ attachmentsDir: b.attachmentsDir, attachment })!,
+        ),
+      );
+      expect(stored.map((bytes) => Array.from(bytes))).toEqual([
+        Array.from(png),
+        Array.from(report),
+      ]);
+      // The pending uploads were spent into the thread's own copies.
+      expect(
+        (yield* fileSystem.readDirectory(b.attachmentsDir, { recursive: true })).filter((file) =>
+          path.basename(file).startsWith("pending-"),
+        ),
+      ).toEqual([]);
+      expect(
+        (yield* a.orchestrator.getThreadProjection(threadId)).messages.some(
+          (message) => message.attachments.length === 2,
+        ),
+      ).toBe(true);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

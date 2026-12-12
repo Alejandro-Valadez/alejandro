@@ -177,6 +177,7 @@ export function resolveDraftProjectSelection(
     readonly pickerClosed: boolean;
     readonly useLastProject?: boolean | undefined;
     readonly lastProject?: ProjectRef | undefined;
+    readonly defaultEnvironmentId?: EnvironmentId | null;
   },
 ): DraftProjectSelectionResolution {
   const hasExplicitProjectSelection =
@@ -202,10 +203,19 @@ export function resolveDraftProjectSelection(
           (project) =>
             project.environmentId === draft.lastProject?.environmentId &&
             project.id === draft.lastProject.projectId &&
-            project.archivedAt == null,
+            project.archivedAt == null &&
+            (draft.defaultEnvironmentId == null ||
+              project.environmentId === draft.defaultEnvironmentId),
         );
   if (last) {
     return { kind: "select", project: last };
+  }
+  if (draft.defaultEnvironmentId != null) {
+    const preferred = projects.filter(
+      (project) =>
+        project.environmentId === draft.defaultEnvironmentId && isPickableProjectMember(project),
+    );
+    return preferred.length === 1 ? { kind: "select", project: preferred[0]! } : { kind: "pick" };
   }
   const onlyScope = projectScopes.length === 1 ? projectScopes[0] : null;
   return onlyScope ? { kind: "select", project: onlyScope.representative } : { kind: "pick" };
@@ -248,11 +258,16 @@ export function newTaskDestination(options: {
   readonly currentProject: ProjectRef | undefined;
   readonly filteredProject: ProjectRef | undefined;
   readonly lastProject: ProjectRef | undefined;
+  readonly defaultEnvironmentId?: EnvironmentId | null;
 }) {
   const find = (ref: ProjectRef | undefined) =>
     ref &&
     options.projects.find(
-      (project) => project.environmentId === ref.environmentId && project.id === ref.projectId,
+      (project) =>
+        project.environmentId === ref.environmentId &&
+        project.id === ref.projectId &&
+        (options.defaultEnvironmentId == null ||
+          project.environmentId === options.defaultEnvironmentId),
     );
   // A remembered project that was archived since opens the picker; the current one still wins.
   const last = find(options.lastProject);
@@ -270,5 +285,12 @@ export function newTaskDestination(options: {
           projectId: String(project.id),
         },
       }
-    : { draft: { requestId: options.requestId } };
+    : {
+        draft: {
+          requestId: options.requestId,
+          ...(options.defaultEnvironmentId == null
+            ? {}
+            : { environmentId: String(options.defaultEnvironmentId) }),
+        },
+      };
 }

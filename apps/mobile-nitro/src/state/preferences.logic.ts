@@ -266,6 +266,7 @@ const Preferences = Schema.Struct({
   issueSavedViews: Schema.Array(IssueSavedView),
   workingShelfEnabled: Schema.Boolean,
   boringSidebarEnabled: Schema.Boolean,
+  defaultNewThreadEnvironmentId: Schema.NullOr(EnvironmentId),
   useLastProjectForNewThreads: Schema.Boolean,
   lastThreadProject: Schema.NullOr(ThreadProjectRef),
   navigationTabOrder: Schema.Array(NavigationTabSchema),
@@ -320,6 +321,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   issueSavedViews: [],
   workingShelfEnabled: true,
   boringSidebarEnabled: false,
+  defaultNewThreadEnvironmentId: null,
   useLastProjectForNewThreads: true,
   lastThreadProject: null,
   navigationTabOrder: [],
@@ -447,6 +449,11 @@ export function decodePreferences(raw: string | undefined): Preferences {
       Schema.Boolean,
       record.boringSidebarEnabled,
       DEFAULT_PREFERENCES.boringSidebarEnabled,
+    ),
+    defaultNewThreadEnvironmentId: fieldOr(
+      Schema.NullOr(EnvironmentId),
+      record.defaultNewThreadEnvironmentId,
+      null,
     ),
     useLastProjectForNewThreads: fieldOr(
       Schema.Boolean,

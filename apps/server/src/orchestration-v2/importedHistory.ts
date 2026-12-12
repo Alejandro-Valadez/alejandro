@@ -1,4 +1,5 @@
 import {
+  type ChatAttachment,
   EventId,
   MessageId,
   type ThreadId,
@@ -14,6 +15,8 @@ export interface ImportedHistoryMessage {
   readonly role: "user" | "assistant" | "reasoning";
   readonly text: string;
   readonly createdAt: string;
+  /** Already stored for this thread here. */
+  readonly attachments?: ReadonlyArray<ChatAttachment>;
 }
 
 /**
@@ -68,7 +71,7 @@ export function importedMessageEvents(input: {
     nodeId: null,
     role: input.message.role,
     text: input.message.text,
-    attachments: [],
+    attachments: input.message.attachments ?? [],
     streaming: false,
     createdAt: at,
     updatedAt: at,
@@ -83,7 +86,7 @@ export function importedMessageEvents(input: {
           messageId,
           inputIntent: "turn_start",
           text: input.message.text,
-          attachments: [],
+          attachments: input.message.attachments ?? [],
         }
       : {
           ...common,

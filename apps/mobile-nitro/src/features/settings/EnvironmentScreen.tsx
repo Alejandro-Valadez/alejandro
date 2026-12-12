@@ -12,6 +12,7 @@ import { useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { environmentSession } from "../../state/server.ts";
+import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
@@ -27,6 +28,10 @@ export function EnvironmentScreen() {
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const sessionResult = useAtomValue(environmentSession.sessionStateAtom(environmentId));
   const [expanded, setExpanded] = useState(false);
+  const defaultEnvironmentId = useAtomValue(
+    preferencesAtom,
+    (p) => p.defaultNewThreadEnvironmentId,
+  );
 
   if (presentation === null) {
     return (
@@ -72,6 +77,14 @@ export function EnvironmentScreen() {
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
           onRemoved={() => navigation.goBack()}
+        />
+        <ToggleRow
+          title={m(msg("Default for new chats"))}
+          description={m(msg("Start new chats on this machine unless you choose another."))}
+          value={defaultEnvironmentId === environmentId}
+          onChange={(value) =>
+            void savePreferences({ defaultNewThreadEnvironmentId: value ? environmentId : null })
+          }
         />
         <ToggleRow
           title={m(msg({ context: "verb, keep the environment at the top" })`Pin`)}

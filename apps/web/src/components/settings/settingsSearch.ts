@@ -965,6 +965,24 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
   },
   {
+    id: "compute-lending",
+    title: msg("Lend this machine when idle"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    peerLinksOnly: true,
+    searchTerms: [
+      msg("borrow compute idle plugged in school hours linked machine delegate laptop"),
+    ],
+  },
+  {
+    id: "compute-borrowing",
+    title: msg("Borrow idle linked machines"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    peerLinksOnly: true,
+    searchTerms: [msg("lend compute delegate tasks linked machine memory pressure offload")],
+  },
+  {
     id: "background-activity",
     title: msg("Background activity"),
     to: "/settings/maintenance",

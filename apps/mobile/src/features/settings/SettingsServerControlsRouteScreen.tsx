@@ -569,6 +569,28 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
                   </View>
+                  <SettingsSwitchRow
+                    icon="desktopcomputer"
+                    label={gt`Lend this machine when idle`}
+                    subtitle={managedSubtitle(
+                      "computeLending",
+                      gt`Lend only on AC power, after 10 minutes idle, and outside school hours.`,
+                    )}
+                    value={uniform("computeLending")?.enabled ?? null}
+                    disabled={disabledFor("computeLending")}
+                    onValueChange={(value) => write({ computeLending: { enabled: value } })}
+                  />
+                  <SettingsSwitchRow
+                    icon="server.rack"
+                    label={gt`Borrow idle linked machines`}
+                    subtitle={managedSubtitle(
+                      "computeLending",
+                      gt`When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.`,
+                    )}
+                    value={uniform("computeLending")?.autoBorrow ?? null}
+                    disabled={disabledFor("computeLending")}
+                    onValueChange={(value) => write({ computeLending: { autoBorrow: value } })}
+                  />
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
                       icon="bolt.circle"

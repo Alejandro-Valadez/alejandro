@@ -179,6 +179,7 @@ export interface Preferences {
   readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
+  readonly defaultNewThreadEnvironmentId?: EnvironmentId | null;
   readonly useLastProjectForNewThreads?: boolean;
   readonly lastThreadProject?: typeof ThreadProject.Type;
   readonly modelFavorites?: ReadonlyArray<{
@@ -284,6 +285,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
+    defaultNewThreadEnvironmentId?: EnvironmentId | null;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
     modelFavorites?: Preferences["modelFavorites"];
@@ -465,6 +467,16 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;
+  }
+  if (
+    parsed.defaultNewThreadEnvironmentId === null ||
+    (typeof parsed.defaultNewThreadEnvironmentId === "string" &&
+      parsed.defaultNewThreadEnvironmentId.trim() !== "")
+  ) {
+    preferences.defaultNewThreadEnvironmentId =
+      parsed.defaultNewThreadEnvironmentId === null
+        ? null
+        : EnvironmentId.make(parsed.defaultNewThreadEnvironmentId);
   }
   if (typeof parsed.useLastProjectForNewThreads === "boolean") {
     preferences.useLastProjectForNewThreads = parsed.useLastProjectForNewThreads;

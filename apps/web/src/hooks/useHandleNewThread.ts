@@ -60,6 +60,7 @@ import { useThreadRouteTarget } from "./useThreadRouteTarget";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { matchProviderInstance } from "@t3tools/shared/providerInstanceMatch";
 
 export const LAST_USED_PROJECT_STORAGE_KEY = "t3code:last-used-project:v1";
 export const lastUsedProjectKeySchema = Schema.NullOr(Schema.String);
@@ -165,7 +166,38 @@ export function createNewThreadHandler(router: AnyRouter) {
     const composerModelSelection = composerActiveProvider
       ? (carrySourceComposer?.modelSelectionByProvider[composerActiveProvider] ?? null)
       : null;
-    const carryModelSelection = composerModelSelection ?? carrySourceShell?.modelSelection ?? null;
+    const sourceModelSelection = composerModelSelection ?? carrySourceShell?.modelSelection ?? null;
+    const sourceEnvironmentId = carrySourceShell?.environmentId ?? carrySourceDraft?.environmentId;
+    const targetProviders = environmentServerConfigs.get(projectRef.environmentId)?.providers ?? [];
+    const sourceProvider =
+      sourceEnvironmentId === undefined
+        ? undefined
+        : environmentServerConfigs
+            .get(sourceEnvironmentId)
+            ?.providers.find(
+              (provider) => provider.instanceId === sourceModelSelection?.instanceId,
+            );
+    const matchedProvider =
+      sourceModelSelection === null
+        ? undefined
+        : matchProviderInstance(targetProviders, {
+            instanceId: sourceModelSelection.instanceId,
+            ...(sourceProvider === undefined
+              ? {}
+              : { driver: sourceProvider.driver, displayName: sourceProvider.displayName }),
+          });
+    const crossesEnvironment =
+      sourceEnvironmentId !== undefined && sourceEnvironmentId !== projectRef.environmentId;
+    const carryModelSelection = !crossesEnvironment
+      ? sourceModelSelection
+      : matchedProvider === undefined || sourceModelSelection === null
+        ? null
+        : { ...sourceModelSelection, instanceId: matchedProvider.instanceId };
+    const stickyProvider = useComposerDraftStore.getState().stickyActiveProvider;
+    const needsTargetDefault =
+      (crossesEnvironment && carryModelSelection === null) ||
+      (stickyProvider != null &&
+        !targetProviders.some((provider) => provider.instanceId === stickyProvider));
     const carryInteractionMode =
       carrySourceComposer?.interactionMode ??
       carrySourceShell?.interactionMode ??
@@ -185,7 +217,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     const fallbackResolution = resolveNewThreadModelSelection({
       defaultSelection:
         configuredDefaultModelSelection ??
-        (carryModelSelection || useComposerDraftStore.getState().stickyActiveProvider !== null
+        (carryModelSelection || (!needsTargetDefault && stickyProvider !== null)
           ? null
           : resolveProjectDefaultProviderModelSelection(
               environmentServerConfigs.get(projectRef.environmentId)?.providers ?? [],
@@ -200,7 +232,8 @@ export function createNewThreadHandler(router: AnyRouter) {
     });
     const projectDefaultModelSelection = fallbackResolution.fallback
       ? fallbackResolution.selection
-      : configuredDefaultModelSelection;
+      : (configuredDefaultModelSelection ??
+        (needsTargetDefault ? fallbackResolution.selection : null));
     const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
     const resolveModelSelectionOverride = (destinationDraftId: DraftId) =>
       resolveNewThreadModelSelectionOverride({
@@ -452,14 +485,18 @@ export function resolveDefaultProjectRef(
   fallbackReady = true,
   groupingSettings?: ProjectGroupingSettings,
 ): ScopedProjectRef | null {
-  const lastUsed = projects.find(
+  const preferred = groupingSettings?.defaultNewThreadEnvironmentId;
+  const candidates = preferred
+    ? projects.filter((project) => project.environmentId === preferred)
+    : projects;
+  const lastUsed = candidates.find(
     (project) =>
       project.archivedAt == null &&
       scopedProjectKey(scopeProjectRef(project.environmentId, project.id)) === lastUsedProjectKey,
   );
   if (lastUsed) return scopeProjectRef(lastUsed.environmentId, lastUsed.id);
   if (!fallbackReady) return null;
-  const liveProjects = projects.filter((project) => project.archivedAt == null);
+  const liveProjects = candidates.filter((project) => project.archivedAt == null);
   const [firstProject] = orderItemsByPreferredIds({
     items: liveProjects,
     preferredIds: projectOrder,
@@ -483,8 +520,11 @@ export function useHandleNewThread() {
     null,
     lastUsedProjectKeySchema,
   );
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const defaultProjectFallbackReady = useAtomValue(
-    defaultProjectFallbackReadyAtom(lastUsedProjectKey),
+    defaultProjectFallbackReadyAtom(
+      groupingSettings.defaultNewThreadEnvironmentId ? null : lastUsedProjectKey,
+    ),
   );
   const routeTarget = useThreadRouteTarget();
   const routeThreadRef = routeTarget?.kind === "server" ? routeTarget.threadRef : null;
@@ -500,7 +540,6 @@ export function useHandleNewThread() {
   );
   const projects = useProjects();
   const handleNewThread = useNewThreadHandler();
-  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const defaultProjectRef = resolveDefaultProjectRef(
     projects,
     projectOrder,
@@ -512,6 +551,7 @@ export function useHandleNewThread() {
   return {
     activeDraftThread,
     activeThread,
+    defaultNewThreadEnvironmentId: groupingSettings.defaultNewThreadEnvironmentId,
     defaultProjectRef,
     defaultProjectFallbackReady,
     handleNewThread,

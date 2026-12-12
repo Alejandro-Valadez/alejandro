@@ -244,6 +244,7 @@ vi.mock("../lib/utils", () => ({
   newThreadId: () => "thread-delayed",
 }));
 vi.mock("@t3tools/client-runtime/state/project-grouping", () => ({
+  resolveGroupDefaultProject: <T>(project: T) => project,
   deriveLogicalProjectKeyFromSettings: () => "remote-project",
   getProjectOrderKey: () => "remote-project",
   selectProjectGroupingSettings: () => ({}),
@@ -392,6 +393,18 @@ describe("default project selection", () => {
       createdAt: "2026-11-09T00:00:00.000Z",
       updatedAt: "2026-11-09T00:00:00.000Z",
     }));
+    const grouping = {
+      defaultNewThreadEnvironmentId: "first" as EnvironmentId,
+      sidebarProjectGroupingMode: "repository" as const,
+      sidebarProjectGroupingOverrides: {},
+    };
+    expect(resolveDefaultProjectRef(projects, [], "last-used:project", true, grouping)).toEqual({
+      environmentId: "first",
+      projectId: "project",
+    });
+    expect(
+      resolveDefaultProjectRef(projects.slice(1), [], "last-used:project", true, grouping),
+    ).toBeNull();
     expect(resolveDefaultProjectRef(projects, [], "last-used:project")).toEqual({
       environmentId: "last-used",
       projectId: "project",

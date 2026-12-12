@@ -136,6 +136,7 @@ describe("sidebar header new thread", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: currentProjectRef,
       defaultProjectFallbackReady: true,
       handleNewThread: startThread,
@@ -188,6 +189,7 @@ describe("sidebar numbered jumps", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: null,
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn(),
@@ -264,6 +266,7 @@ describe("Docs sidebar", () => {
       vi.mocked(useHandleNewThread).mockReturnValue({
         activeDraftThread: null,
         activeThread: null,
+        defaultNewThreadEnvironmentId: null,
         defaultProjectRef: null,
         defaultProjectFallbackReady: true,
         handleNewThread: vi.fn().mockResolvedValue(null),
@@ -308,6 +311,7 @@ describe("Docs sidebar", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: null,
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn().mockResolvedValue(null),
@@ -349,6 +353,7 @@ describe("sidebar render isolation", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: {
         environmentId: activeProject.environmentId,
         projectId: activeProject.id,
@@ -434,6 +439,7 @@ describe("sidebar render isolation", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: {
         environmentId: projects[0]!.environmentId,
         projectId: projects[0]!.id,
@@ -693,6 +699,7 @@ describe("sidebar thread click", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: {
         environmentId: activeProject.environmentId,
         projectId: activeProject.id,
@@ -1149,6 +1156,7 @@ describe("sidebar thread card layout", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: { environmentId, projectId: shortProject.id },
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn().mockResolvedValue(null),
@@ -1316,6 +1324,7 @@ describe("sidebar thread card layout", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn().mockResolvedValue(null),
@@ -1398,6 +1407,7 @@ describe("sidebar thread group collapse", () => {
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
       activeThread: null,
+      defaultNewThreadEnvironmentId: null,
       defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
       defaultProjectFallbackReady: true,
       handleNewThread: vi.fn().mockResolvedValue(null),

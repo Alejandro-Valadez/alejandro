@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
+import { Checkbox } from "../ui/checkbox";
 import { Spinner } from "../ui/spinner";
 import { useHandoffProject } from "./useHandoffProject";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -46,22 +47,30 @@ function ThreadHandoffDialog({
   threadRef,
   onClose,
 }: {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: ScopedThreadRef & { preferredMachine?: EnvironmentId };
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const machines = useEnvironmentMachines();
+  const [conversationOnly, setConversationOnly] = useState(false);
+  const [continueOnDestination, setContinueOnDestination] = useState(!threadRef.preferredMachine);
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
+      input: { threadId: threadRef.threadId, conversationOnly },
     }),
   );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
-  const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [picked, setPicked] = useState<EnvironmentId | null>(threadRef.preferredMachine ?? null);
   const options = targets.data?.options ?? [];
-  const chosen = defaultHandoffTarget(options, picked);
-  const needsProject = chosen?.projectSelectionRequired === true;
+  const chosen =
+    threadRef.preferredMachine && picked
+      ? defaultHandoffTarget(
+          options.filter((option) => option.environmentId === picked),
+          picked,
+        )
+      : defaultHandoffTarget(options, picked);
+  const needsProject = conversationOnly || chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,
     chosen?.environmentId,
@@ -78,6 +87,8 @@ function ThreadHandoffDialog({
       environmentId: threadRef.environmentId,
       input: {
         threadId: threadRef.threadId,
+        conversationOnly,
+        continueOnDestination,
         environmentId: chosen.environmentId,
         ...(projectId === undefined ? {} : { projectId }),
       },
@@ -107,10 +118,17 @@ function ThreadHandoffDialog({
             <T>Continue on another machine</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              The thread moves with its conversation and its code, including commits you have not
-              pushed and uncommitted changes. This copy becomes read-only.
-            </T>
+            {conversationOnly ? (
+              <T>
+                Only the conversation moves. Files at the destination stay unchanged. This copy
+                becomes read-only.
+              </T>
+            ) : (
+              <T>
+                The thread moves with its conversation and its code, including commits you have not
+                pushed and uncommitted changes. This copy becomes read-only.
+              </T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -164,6 +182,20 @@ function ThreadHandoffDialog({
               ))}
             </RadioGroup>
           )}
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={conversationOnly}
+              onCheckedChange={(value) => setConversationOnly(value === true)}
+            />
+            <T>Files are already at the destination; move only the conversation.</T>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={continueOnDestination}
+              onCheckedChange={(value) => setContinueOnDestination(value === true)}
+            />
+            <T>Continue working after the move</T>
+          </label>
           {project.picker}
         </DialogPanel>
         <DialogFooter>
@@ -173,14 +205,15 @@ function ThreadHandoffDialog({
           <Button
             size="sm"
             onClick={() => {
-              if (project.clone) project.clone(move);
+              if (project.clone && !conversationOnly) project.clone(move);
               else move(project.projectId);
             }}
             disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
+              chosen === undefined ||
+              (needsProject && !project.projectId && (conversationOnly || !project.clone))
             }
           >
-            {project.clone
+            {project.clone && !conversationOnly
               ? gt`Add project and move`
               : chosen === undefined
                 ? gt`Move thread`

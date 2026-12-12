@@ -151,6 +151,8 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
   title: Schema.String,
+  /** Sent to a machine lending its compute: it runs only while that machine lends. */
+  borrowed: Schema.optional(Schema.Struct({ headCommit: Schema.String })),
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
@@ -197,6 +199,8 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     environmentId: EnvironmentId,
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
+    conversationOnly: Schema.optional(Schema.Boolean),
+    continueOnDestination: Schema.optional(Schema.Boolean),
     continuationPrompt: Schema.optional(Schema.String),
     /** When the user accepted, as ISO text; a message after it keeps the thread here. */
     acceptedAt: Schema.optional(Schema.String),
@@ -207,6 +211,8 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     environmentId: EnvironmentId,
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
+    conversationOnly: Schema.optional(Schema.Boolean),
+    continueOnDestination: Schema.optional(Schema.Boolean),
     continuationPrompt: Schema.optional(Schema.String),
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
     sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),

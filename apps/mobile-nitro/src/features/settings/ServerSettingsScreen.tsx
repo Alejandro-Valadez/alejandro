@@ -870,12 +870,38 @@ export function ServerSettingsScreen() {
         ) : null}
 
         {page === "maintenance" ? (
-          <MaintenanceSections
-            projectSelected={projectSelected}
-            toggle={toggle}
-            onOpenEnvironment={(environmentId) => navigation.push("Environment", { environmentId })}
-            targets={selectedTargets}
-          />
+          <>
+            <MaintenanceSections
+              projectSelected={projectSelected}
+              toggle={toggle}
+              onOpenEnvironment={(environmentId) =>
+                navigation.push("Environment", { environmentId })
+              }
+              targets={selectedTargets}
+            />
+            <GroupedSection title={m(msg("Linked machines"))}>
+              <ToggleRow
+                title={m(msg("Lend this machine when idle"))}
+                description={m(
+                  msg("Lend only on AC power, after 10 minutes idle, and outside school hours."),
+                )}
+                value={uniform("computeLending")?.enabled ?? null}
+                disabled={disabledFor("computeLending")}
+                onChange={(value) => write({ computeLending: { enabled: value } })}
+              />
+              <ToggleRow
+                title={m(msg("Borrow idle linked machines"))}
+                description={m(
+                  msg(
+                    "When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.",
+                  ),
+                )}
+                value={uniform("computeLending")?.autoBorrow ?? null}
+                disabled={disabledFor("computeLending")}
+                onChange={(value) => write({ computeLending: { autoBorrow: value } })}
+              />
+            </GroupedSection>
+          </>
         ) : null}
 
         {error === null ? null : <Note tone="danger">{error}</Note>}

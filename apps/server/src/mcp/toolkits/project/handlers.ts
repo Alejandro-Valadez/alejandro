@@ -27,6 +27,7 @@ import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import { runOutcome } from "../../../orchestration-v2/RestartBackgroundNote.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as LendingPolicy from "../../../background/LendingPolicy.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
@@ -38,6 +39,7 @@ import * as Repositories from "../../../sourceControl/SourceControlRepositorySer
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import { matchProviderInstance } from "@t3tools/shared/providerInstanceMatch";
 import * as DateTime from "effect/DateTime";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
@@ -401,6 +403,19 @@ const launchesThread = McpToolAccess.startsThreads(
       const launchedModel =
         launched === null || launched.deletedAt !== null ? undefined : launched.modelSelection;
       const replaying = launchedModel !== undefined;
+      // Recheck on the receiving machine; the borrower may have seen an older power state.
+      const lending =
+        linkOrigin !== undefined && input.delegatedFrom?.borrowed != null
+          ? yield* Effect.serviceOption(LendingPolicy.LendingPolicy)
+          : Option.none();
+      if (!replaying && linkOrigin !== undefined && input.delegatedFrom?.borrowed != null) {
+        const status = Option.isSome(lending) ? yield* lending.value.status : undefined;
+        if (status?.available !== true)
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: `This machine is not lending compute now (${status?.reason ?? "disabled"}).`,
+          });
+      }
       if (launched !== null && replaying && launched.projectId !== projectId)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -425,8 +440,18 @@ const launchesThread = McpToolAccess.startsThreads(
                 }),
               ),
             );
-      const workspaceStrategy =
-        project !== undefined && input.workspaceStrategy?.type === "existing_worktree"
+      if (Option.isSome(lending) && !replaying && project !== undefined) {
+        const head = yield* lending.value.workspaceHead(project.workspaceRoot);
+        if (head === null || head !== input.delegatedFrom?.borrowed?.headCommit)
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message:
+              "Borrowed work requires clean project folders at the same commit on both machines.",
+          });
+      }
+      const workspaceStrategy = Option.isSome(lending)
+        ? { type: "root" as const }
+        : project !== undefined && input.workspaceStrategy?.type === "existing_worktree"
           ? {
               ...input.workspaceStrategy,
               worktreePath: yield* projectWorktreePath(
@@ -756,8 +781,20 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             : yield* projectWorktreePath(project.workspaceRoot, input.worktreePath);
         const cwd = worktreePath ?? project.workspaceRoot;
         const registry = yield* ProviderRegistry.ProviderRegistry;
-        const { instanceId, options } = input.modelSelection;
         let providers = yield* registry.getProviders;
+        const matched = matchProviderInstance(
+          providers.filter((candidate) => candidate.enabled),
+          {
+            instanceId: input.modelSelection.instanceId,
+            driver: input.source.providerDriver,
+            displayName: input.source.providerDisplayName,
+          },
+        );
+        const modelSelection =
+          matched === undefined || matched.instanceId === input.modelSelection.instanceId
+            ? input.modelSelection
+            : { ...input.modelSelection, instanceId: matched.instanceId };
+        const { instanceId, options } = modelSelection;
         const workspaceSnapshot = providers
           .find((candidate) => candidate.instanceId === instanceId)
           ?.workspaceSnapshots?.find((snapshot) => snapshot.cwd === cwd);
@@ -770,13 +807,13 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
         yield* refuseAgentModePick({
           callerRuntimeMode: runtimeMode,
-          picked: input.modelSelection.options,
+          picked: modelSelection.options,
           descriptors: providerOptionDescriptors(provider),
           held: undefined,
         });
         // A mode this provider does not offer steps down, so the thread shows what it runs in.
         const offeredMode = yield* resolveRuntimeMode(runtimeMode, undefined, {
-          modelSelection: input.modelSelection,
+          modelSelection,
           supportedRuntimeModes: provider?.supportedRuntimeModes,
         });
         const imports = yield* ThreadImportService.ThreadImportService;
@@ -799,12 +836,23 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return yield* imports
           .importThread({
             ...moved,
+            modelSelection,
             ...(scope.threadGroups === true && group !== undefined ? { group } : {}),
             ...(worktreePath === undefined ? {} : { worktreePath }),
             runtimeMode: offeredMode,
             interactionMode,
             linkOrigin,
             ...(workspace === undefined ? {} : { workspace }),
+            ...(input.messages.some((message) => message.attachments?.length)
+              ? {
+                  attachments: (threadId: ThreadId) =>
+                    handoffs.claimAttachments({
+                      threadId,
+                      uploadOwner: McpInvocationContext.pendingUploadOwner(scope),
+                      messages: input.messages,
+                    }),
+                }
+              : {}),
           })
           .pipe(
             Effect.mapError((error) =>

@@ -1,4 +1,6 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { AsyncResult } from "effect/reactivity";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, useMessages } from "gt-react-native";
@@ -254,6 +256,11 @@ export function NewTaskFlowProvider(
   }>,
 ) {
   const projects = useProjects();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const defaultEnvironmentId = AsyncResult.getOrElse(
+    preferences,
+    () => null,
+  )?.defaultNewThreadEnvironmentId;
   const messages = useMessages();
   const threads = useThreadShells();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -348,10 +355,10 @@ export function NewTaskFlowProvider(
         );
   const selectedEnvironmentId =
     stampedProject?.environmentId ??
-    (selectedEnvironmentIdOverride !== null &&
-    projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
-      ? selectedEnvironmentIdOverride
-      : (projects[0]?.environmentId ?? null));
+    selectedEnvironmentIdOverride ??
+    defaultEnvironmentId ??
+    projects[0]?.environmentId ??
+    null;
   const projectsForEnvironment = pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
