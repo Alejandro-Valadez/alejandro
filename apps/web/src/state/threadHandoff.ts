@@ -29,10 +29,9 @@ export function readCanMoveThreads(environmentId: EnvironmentId): boolean {
  * Which thread has the "Continue on another machine" dialog open. The thread menu and the
  * command palette both close as their command runs, so the root renders the dialog once.
  */
-export const threadHandoffDialogThreadAtom = Atom.make<ScopedThreadRef | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("thread-handoff:dialog-thread"),
-);
+export const threadHandoffDialogThreadAtom = Atom.make<
+  (ScopedThreadRef & { preferredMachine?: EnvironmentId }) | null
+>(null).pipe(Atom.keepAlive, Atom.withLabel("thread-handoff:dialog-thread"));
 
 registerThreadOverlay((threadKey) => {
   const current = appAtomRegistry.get(threadHandoffDialogThreadAtom);
@@ -41,8 +40,14 @@ registerThreadOverlay((threadKey) => {
   }
 });
 
-export function openThreadHandoffDialog(threadRef: ScopedThreadRef): void {
-  appAtomRegistry.set(threadHandoffDialogThreadAtom, threadRef);
+export function openThreadHandoffDialog(
+  threadRef: ScopedThreadRef,
+  preferredMachine?: EnvironmentId,
+): void {
+  appAtomRegistry.set(
+    threadHandoffDialogThreadAtom,
+    preferredMachine ? { ...threadRef, preferredMachine } : threadRef,
+  );
 }
 
 /** Failed moves this client closed, hidden until the environment clears them. */

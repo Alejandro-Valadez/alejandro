@@ -67,6 +67,11 @@ import {
 import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
+import {
+  canMoveThreadsAtom,
+  openThreadHandoffDialog,
+  threadHandoffEnvironment,
+} from "../state/threadHandoff";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
@@ -113,6 +118,7 @@ import {
   type AssistantCitation,
   type ResponseContextRecord,
   type ChatFileAttachment,
+  resolveEnvironmentMachineKind,
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
@@ -395,6 +401,7 @@ import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
+  canAutoMoveToMachine,
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
@@ -1520,6 +1527,29 @@ export default function ChatView(props: ChatViewProps) {
     activeProject,
     activeProjectIsScratch && draftId !== null,
   );
+  const canMoveChats = useAtomValue(canMoveThreadsAtom(environmentId));
+  const canPickHost =
+    isServerThread &&
+    canOperateThread &&
+    canMoveChats &&
+    activeThreadShell?.archivedAt === null &&
+    threadCanStartHandoff(activeThreadShell.handoff) &&
+    environments.length > 1;
+  // A conversation-only handoff can choose a different project on the destination.
+  // Keep those machines out of draft routing and automatic project matching.
+  const runOnMachines = canPickHost
+    ? environments.map(
+        (env) =>
+          logicalProjectEnvironments.find((item) => item.environmentId === env.environmentId) ?? {
+            environmentId: env.environmentId,
+            projectId: null,
+            label: env.label,
+            isPrimary: env.environmentId === primaryEnvironment?.environmentId,
+            pinned: env.pinned === true,
+            machine: resolveEnvironmentMachineKind(env.serverConfig ?? null),
+          },
+      )
+    : logicalProjectEnvironments;
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
   const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
   const activeEnvironmentOption =
@@ -2154,13 +2184,13 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const showComposerContextStrip =
-    !embedded &&
+    (!embedded || canPickHost) &&
     shouldShowComposerContextStrip({
       isDraftHeroState: showDraftHeadline,
-      persistInActiveThreads: settings.persistComposerContextStrip,
+      persistInActiveThreads: settings.persistComposerContextStrip || canPickHost,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
+      showEnvironmentIndicator: showComposerEnvironmentIndicator || canPickHost,
     });
   const terminalShortcutLabelOptions = {
     context: {
@@ -2217,6 +2247,63 @@ export default function ChatView(props: ChatViewProps) {
     sendInFlightRef,
   });
 
+  const pickHost = useStableCallback((target: EnvironmentId) => {
+    if (!canPickHost || !activeThreadRef || target === environmentId) return;
+    if (
+      (activeLatestRun !== null && !latestRunSettled) ||
+      activeRuntime?.activeRunId ||
+      sendInFlightRef.current
+    ) {
+      toastManager.add({
+        type: "warning",
+        title: gt`Wait for the current run to finish before moving this chat.`,
+      });
+      return;
+    }
+    openThreadHandoffDialog(activeThreadRef, target);
+  });
+  const readHandoffOptions = useAtomQueryRunner(threadHandoffEnvironment.options, {
+    refresh: true,
+    reportFailure: false,
+  });
+  const currentHostThread = useStableCallback(() => activeThreadRef);
+  const autoPickHost = useStableCallback(async () => {
+    const source = activeThreadRef;
+    if (!source || !canPickHost) return;
+    const result = await readHandoffOptions(
+      {
+        environmentId: source.environmentId,
+        input: { threadId: source.threadId, conversationOnly: false },
+      },
+      { signal: AbortSignal.timeout(10000) },
+    );
+    if (currentHostThread() !== source) return;
+    if (result._tag !== "Success") {
+      toastManager.add({
+        type: "warning",
+        title: gt`Could not check linked machines. Choose a machine manually.`,
+      });
+      return;
+    }
+    const candidates = logicalProjectEnvironments.filter(
+      (env) =>
+        canAutoMoveToMachine(source.environmentId, env.environmentId, result.value.options) &&
+        environmentById.get(env.environmentId)?.connection.phase === "connected" &&
+        (loadBalancingSettings.loadBalancingWeights[env.environmentId] ?? 50) > 0,
+    );
+    const target = await loadBalancing.refreshSelection(candidates.map((env) => env.environmentId));
+    if (currentHostThread() !== source) return;
+    if (!target || target === environmentId) {
+      toastManager.add({
+        type: "warning",
+        title: target
+          ? gt`This machine is already the best choice.`
+          : gt`No machine is available for auto balance.`,
+      });
+      return;
+    }
+    pickHost(target);
+  });
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
   const canInterruptRunningThread =
@@ -3285,14 +3372,12 @@ export default function ChatView(props: ChatViewProps) {
         openThreadFind(activeThreadKey);
       },
       "composer.cycleHost": ({ event }) => {
-        if (!canChangeEnvironment) return false;
+        if (!canChangeEnvironment && !canPickHost) return false;
         if (event.repeat) return;
         const currentId = readPendingEnvironmentChange()?.environmentId ?? environmentId;
-        const index = logicalProjectEnvironments.findIndex(
-          (env) => env.environmentId === currentId,
-        );
-        const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
-        if (next) onEnvironmentChangeStable(next.environmentId);
+        const index = runOnMachines.findIndex((env) => env.environmentId === currentId);
+        const next = runOnMachines[(index + 1) % runOnMachines.length];
+        if (next) (canPickHost ? pickHost : onEnvironmentChangeStable)(next.environmentId);
       },
       "thread.steerQueuedMessage": ({ event }) => {
         if (event.isComposing || event.keyCode === 229) return false;
@@ -4324,19 +4409,23 @@ export default function ChatView(props: ChatViewProps) {
                           {...(canCheckoutPullRequestIntoThread
                             ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
                             : {})}
-                          {...(canChangeEnvironment
-                            ? { onEnvironmentChange: onEnvironmentChangeStable }
-                            : {})}
+                          {...(canPickHost
+                            ? { onEnvironmentChange: pickHost }
+                            : canChangeEnvironment
+                              ? { onEnvironmentChange: onEnvironmentChangeStable }
+                              : {})}
                           autoEnvironmentLabel={autoEnvironmentLabel}
                           onAutoEnvironment={
-                            draftId &&
-                            !envLocked &&
-                            canAutoBalanceEnvironments &&
-                            loadBalancingSettings.loadBalancingEnabled
-                              ? onAutoEnvironmentStable
-                              : undefined
+                            canPickHost
+                              ? autoPickHost
+                              : draftId &&
+                                  !envLocked &&
+                                  canAutoBalanceEnvironments &&
+                                  loadBalancingSettings.loadBalancingEnabled
+                                ? onAutoEnvironmentStable
+                                : undefined
                           }
-                          availableEnvironments={logicalProjectEnvironments}
+                          availableEnvironments={runOnMachines}
                           {...(isServerThread
                             ? {}
                             : {
@@ -4763,19 +4852,23 @@ export default function ChatView(props: ChatViewProps) {
                   isGitRepo={isGitRepo}
                   offersWorkspaceModes={workspaceModesOffered}
                   envLocked={envLocked}
-                  availableEnvironments={logicalProjectEnvironments}
+                  availableEnvironments={runOnMachines}
                   autoEnvironmentLabel={autoEnvironmentLabel}
                   onAutoEnvironment={
-                    draftId &&
-                    !envLocked &&
-                    canAutoBalanceEnvironments &&
-                    loadBalancingSettings.loadBalancingEnabled
-                      ? onAutoEnvironmentStable
-                      : undefined
+                    canPickHost
+                      ? autoPickHost
+                      : draftId &&
+                          !envLocked &&
+                          canAutoBalanceEnvironments &&
+                          loadBalancingSettings.loadBalancingEnabled
+                        ? onAutoEnvironmentStable
+                        : undefined
                   }
-                  {...(canChangeEnvironment
-                    ? { onEnvironmentChange: onEnvironmentChangeStable }
-                    : {})}
+                  {...(canPickHost
+                    ? { onEnvironmentChange: pickHost }
+                    : canChangeEnvironment
+                      ? { onEnvironmentChange: onEnvironmentChangeStable }
+                      : {})}
                   onEnvModeChange={onEnvModeChangeStable}
                   envMode={envMode}
                   {...(canOverrideServerThreadEnvMode

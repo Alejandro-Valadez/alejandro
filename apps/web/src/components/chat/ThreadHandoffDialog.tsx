@@ -47,13 +47,13 @@ function ThreadHandoffDialog({
   threadRef,
   onClose,
 }: {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: ScopedThreadRef & { preferredMachine?: EnvironmentId };
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const machines = useEnvironmentMachines();
   const [conversationOnly, setConversationOnly] = useState(false);
-  const [continueOnDestination, setContinueOnDestination] = useState(true);
+  const [continueOnDestination, setContinueOnDestination] = useState(!threadRef.preferredMachine);
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
       environmentId: threadRef.environmentId,
@@ -61,9 +61,15 @@ function ThreadHandoffDialog({
     }),
   );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
-  const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [picked, setPicked] = useState<EnvironmentId | null>(threadRef.preferredMachine ?? null);
   const options = targets.data?.options ?? [];
-  const chosen = defaultHandoffTarget(options, picked);
+  const chosen =
+    threadRef.preferredMachine && picked
+      ? defaultHandoffTarget(
+          options.filter((option) => option.environmentId === picked),
+          picked,
+        )
+      : defaultHandoffTarget(options, picked);
   const needsProject = conversationOnly || chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,

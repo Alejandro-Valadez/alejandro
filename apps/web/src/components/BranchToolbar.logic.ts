@@ -74,6 +74,27 @@ export function resolveEnvironmentOptionLabel(
   return runtimeLabel ?? savedLabel ?? input.environmentId;
 }
 
+/** Auto balance must never require a new project choice or a conversation-only move. */
+export function canAutoMoveToMachine(
+  current: EnvironmentId,
+  candidate: EnvironmentId,
+  options: readonly {
+    readonly environmentId: EnvironmentId;
+    readonly reason: string | null;
+    readonly projectSelectionRequired?: boolean;
+  }[],
+): boolean {
+  return (
+    current === candidate ||
+    options.some(
+      (option) =>
+        option.environmentId === candidate &&
+        option.reason === null &&
+        !option.projectSelectionRequired,
+    )
+  );
+}
+
 export function shouldShowEnvironmentIndicator(input: {
   activeEnvironment: Pick<EnvironmentOption, "isPrimary"> | null;
   canPickEnvironment: boolean;
