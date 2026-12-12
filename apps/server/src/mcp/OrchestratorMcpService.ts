@@ -1533,11 +1533,9 @@ const make = Effect.gen(function* () {
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
   // Auto-borrow offers every untargeted task to a lending machine first; whether a
   // lender is healthy and has this exact checkout is decided in RemoteDelegation.borrow.
-  const shouldBorrow = Effect.gen(function* () {
-    const lending = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
-    if (Option.isNone(lending)) return false;
-    return yield* lending.value.autoBorrow;
-  });
+  // Capture the service while dependencies are in scope. Its effect reads live settings per task.
+  const lending = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
+  const shouldBorrow = Option.isSome(lending) ? lending.value.autoBorrow : Effect.succeed(false);
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(

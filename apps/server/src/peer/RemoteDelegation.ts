@@ -171,6 +171,7 @@ const isFinal = (error: OrchestratorMcpFailure) =>
 
 const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
+  const policy = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
@@ -1198,7 +1199,6 @@ const make = Effect.gen(function* () {
 
   const borrow: RemoteDelegation["Service"]["borrow"] = Effect.fn("RemoteDelegation.borrow")(
     function* (scope, input) {
-      const policy = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
       if (Option.isNone(policy)) return Option.none();
       const parent = yield* threads
         .getThreadRecords(scope.thread.threadId, [])
