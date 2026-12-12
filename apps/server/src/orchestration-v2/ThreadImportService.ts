@@ -1,4 +1,5 @@
 import {
+  type ChatAttachment,
   CommandId,
   EventId,
   threadMoveMessageId,
@@ -86,6 +87,10 @@ export class ThreadImportService extends Context.Service<
         readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
         /** Prepares the thread's checkout, only when this import creates the thread. */
         readonly workspace?: Effect.Effect<ImportedWorkspace, E>;
+        /** Stores each message's attachments for the new thread, in `messages` order. */
+        readonly attachments?: (
+          threadId: ThreadId,
+        ) => Effect.Effect<ReadonlyArray<ReadonlyArray<ChatAttachment>>, E>;
       },
     ) => Effect.Effect<OrchestratorMcpThreadImportResult, ThreadImportError | E>;
   }
@@ -114,13 +119,19 @@ const make = Effect.gen(function* () {
   const historyEvents = (
     threadId: ThreadId,
     messages: OrchestratorMcpThreadImportInput["messages"],
+    attachments: ReadonlyArray<ReadonlyArray<ChatAttachment>> | undefined,
   ): ReadonlyArray<OrchestrationV2DomainEvent> =>
     messages.flatMap((message, index) =>
       ImportedHistory.importedMessageEvents({
         prefix: IMPORT_EVENT_PREFIX,
         threadId,
         index,
-        message,
+        message: {
+          role: message.role,
+          text: message.text,
+          createdAt: message.createdAt,
+          ...(attachments?.[index]?.length ? { attachments: attachments[index] } : {}),
+        },
       }),
     );
 
@@ -136,6 +147,9 @@ const make = Effect.gen(function* () {
           .pipe(Effect.orElseSucceed(() => null));
         let landed = existing;
         if (existing === null) {
+          // Before the checkout, so a refused attachment leaves nothing to undo.
+          const attachments =
+            input.attachments === undefined ? undefined : yield* input.attachments(threadId);
           const workspace = input.workspace === undefined ? undefined : yield* input.workspace;
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
@@ -187,7 +201,7 @@ const make = Effect.gen(function* () {
                   occurredAt: now,
                   payload: thread,
                 },
-                ...historyEvents(threadId, input.messages),
+                ...historyEvents(threadId, input.messages, attachments),
               ],
             })
             .pipe(

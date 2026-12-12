@@ -843,6 +843,16 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             interactionMode,
             linkOrigin,
             ...(workspace === undefined ? {} : { workspace }),
+            ...(input.messages.some((message) => message.attachments?.length)
+              ? {
+                  attachments: (threadId: ThreadId) =>
+                    handoffs.claimAttachments({
+                      threadId,
+                      uploadOwner: McpInvocationContext.pendingUploadOwner(scope),
+                      messages: input.messages,
+                    }),
+                }
+              : {}),
           })
           .pipe(
             Effect.mapError((error) =>

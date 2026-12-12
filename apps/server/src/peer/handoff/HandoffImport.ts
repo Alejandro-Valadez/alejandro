@@ -1,12 +1,16 @@
 import {
+  type ChatAttachment,
   OrchestratorMcpFailure,
   type OrchestratorMcpThreadImportInput,
   type ProjectId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -15,9 +19,12 @@ import { deletePendingAttachment } from "../../assets/AttachmentUpload.ts";
 import * as PendingUploadOwners from "../../assets/PendingUploadOwners.ts";
 import {
   parseThreadSegmentFromAttachmentId,
+  resolveAttachmentPath,
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
+import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
+import * as DocumentText from "../../provider/DocumentText.ts";
 import type * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
@@ -40,6 +47,15 @@ export class HandoffImport extends Context.Service<
       readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
+    /**
+     * Stores the moved messages' attachments for `threadId`, in `messages` order. Each must be
+     * the caller's pending upload with the bytes the sender hashed; the uploads are spent either way.
+     */
+    readonly claimAttachments: (input: {
+      readonly threadId: ThreadId;
+      readonly uploadOwner: string;
+      readonly messages: OrchestratorMcpThreadImportInput["messages"];
+    }) => Effect.Effect<ReadonlyArray<ReadonlyArray<ChatAttachment>>, OrchestratorMcpFailure>;
   }
 >()("t3/peer/handoff/HandoffImport") {}
 
@@ -50,6 +66,8 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const git = yield* HandoffGit.HandoffGit;
   const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
+  const crypto = yield* Digest.Digest;
+  const documents = yield* DocumentText.DocumentText;
 
   const applyBundle: HandoffImport["Service"]["applyBundle"] = Effect.fn(
     "HandoffImport.applyBundle",
@@ -152,7 +170,67 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.ensuring(cleanupPendingUpload));
   });
 
-  return HandoffImport.of({ applyBundle });
+  const claimAttachments: HandoffImport["Service"]["claimAttachments"] = Effect.fn(
+    "HandoffImport.claimAttachments",
+  )(function* (input) {
+    const sent = input.messages.flatMap((message) => message.attachments ?? []);
+    if (sent.length === 0) return input.messages.map(() => []);
+    const refuse = (message: string) =>
+      new OrchestratorMcpFailure({ code: "invalid_request", message });
+    const spend = Effect.forEach(
+      sent,
+      ({ attachment }) =>
+        deletePendingAttachment(attachment.id).pipe(
+          Effect.provideService(ServerConfig.ServerConfig, config),
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.ignore,
+          Effect.andThen(uploadOwners.forget(attachment.id)),
+        ),
+      { discard: true },
+    );
+    return yield* Effect.gen(function* () {
+      for (const { attachment, sha256 } of sent) {
+        if (
+          parseThreadSegmentFromAttachmentId(attachment.id) !== "pending" ||
+          !uploadOwners.owns(attachment.id, input.uploadOwner)
+        ) {
+          return yield* refuse("Only the caller that prepared a pending upload can import it.");
+        }
+        const file = resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+        const bytes =
+          file === null
+            ? null
+            : yield* fileSystem.readFile(file).pipe(Effect.orElseSucceed(() => null));
+        const arrived =
+          bytes === null
+            ? null
+            : Hex.encode(yield* crypto.digest(Digest.sha256, bytes).pipe(Effect.orDie));
+        if (arrived !== sha256) {
+          return yield* refuse(
+            `Attachment '${attachment.name}' did not arrive intact. Move again.`,
+          );
+        }
+      }
+      const claimedPaths: Array<string> = [];
+      return yield* Effect.forEach(input.messages, (message) =>
+        AttachmentClaims.claimPendingAttachments({
+          threadId: input.threadId,
+          attachments: (message.attachments ?? []).map(({ attachment }) => attachment),
+        }).pipe(
+          Effect.tap((claimed) => Effect.sync(() => claimedPaths.push(...claimed.claimedPaths))),
+          Effect.map((claimed) => claimed.attachments),
+        ),
+      ).pipe(
+        Effect.tapError(() => AttachmentClaims.releaseClaimedAttachments(claimedPaths)),
+        Effect.provideService(ServerConfig.ServerConfig, config),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(DocumentText.DocumentText, documents),
+        Effect.mapError((error) => refuse(error.message)),
+      );
+    }).pipe(Effect.ensuring(spend));
+  });
+
+  return HandoffImport.of({ applyBundle, claimAttachments });
 });
 
 export const layer = Layer.effect(HandoffImport, make).pipe(

@@ -1,13 +1,21 @@
 import {
+  type AgentAttachmentCreateUploadUrlInput,
+  type ChatAttachment,
+  ChatAttachmentId,
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
+  isProviderSendTurnSupportedImageMimeType,
   linkOriginIsFenced,
   MessageId,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
+  type OrchestratorMcpImportedAttachment,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  type PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
   type OrchestratorMcpImportedMessage,
   type ProjectId,
   type RuntimeMode,
@@ -18,9 +26,11 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -32,6 +42,8 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
@@ -61,6 +73,14 @@ type HandoffState = OrchestrationV2ThreadHandoff["state"];
 /** Bytes one message adds to the import request, counted as the wire sends it. */
 const importedMessageBytes = (message: OrchestratorMcpImportedMessage) =>
   Buffer.byteLength(JSON.stringify(message)) + 1;
+
+type ProviderImageMimeType = (typeof PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES)[number];
+
+/** A sent attachment's entry, sized as the wire sends it before its upload id is known. */
+const attachmentPlaceholder = (attachment: ChatAttachment): OrchestratorMcpImportedAttachment => ({
+  attachment,
+  sha256: "0".repeat(64),
+});
 
 /**
  * Moves a thread to a linked environment with its conversation and git work. One copy stays
@@ -209,6 +229,8 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const crypto = yield* Digest.Digest;
+  const config = yield* ServerConfig.ServerConfig;
   const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
@@ -498,6 +520,9 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     reports: ReadonlyArray<string>,
     requireComplete: boolean,
+    sendAttachment: (
+      attachment: ChatAttachment,
+    ) => Effect.Effect<OrchestratorMcpImportedAttachment | null, ThreadHandoffError>,
   ) {
     const records = yield* threads
       .getThreadRecords(threadId, ["messages"], {
@@ -527,13 +552,14 @@ const make = Effect.gen(function* () {
       text,
       createdAt: DateTime.formatIso(now),
     }));
+    const carried: Array<ReadonlyArray<ChatAttachment>> = reports.map(() => []);
     let bytes = messages.reduce((sum, message) => sum + importedMessageBytes(message), 0);
     for (const message of records.messages.toReversed()) {
       if (
         message.streaming ||
         message.notification !== undefined ||
         message.delegatedCompletion !== undefined ||
-        message.text.trim() === ""
+        (message.text.trim() === "" && message.attachments.length === 0)
       )
         continue;
       if (messages.length === 2_000 || (requireComplete && message.text.length > 200_000)) {
@@ -545,31 +571,43 @@ const make = Effect.gen(function* () {
         text: message.text.slice(0, 200_000),
         createdAt: DateTime.formatIso(message.createdAt),
       };
-      bytes += importedMessageBytes(imported);
+      bytes += importedMessageBytes(
+        message.attachments.length === 0
+          ? imported
+          : { ...imported, attachments: message.attachments.map(attachmentPlaceholder) },
+      );
       if (bytes > 4 * 1024 * 1024) {
         if (requireComplete) return yield* tooLarge();
         break;
       }
       messages.push(imported);
+      carried.push(message.attachments);
     }
-    return messages.reverse();
+    // Only messages that made the cut upload their files.
+    return yield* Effect.forEach(
+      messages,
+      (message, index) =>
+        carried[index]!.length === 0
+          ? Effect.succeed(message)
+          : Effect.forEach(carried[index]!, sendAttachment, { concurrency: 4 }).pipe(
+              Effect.map((sent) => ({
+                ...message,
+                attachments: sent.filter((attachment) => attachment !== null),
+              })),
+            ),
+      { concurrency: 1 },
+    ).pipe(Effect.map((sent) => sent.toReversed()));
   });
 
-  /** Uploads the bundle there through its signed upload route. */
-  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+  /** Uploads bytes there through its signed upload route, as a pending attachment. */
+  const uploadBytes = Effect.fn("ThreadHandoff.uploadBytes")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
-    packed: HandoffGit.HandoffPackage,
+    upload: typeof AgentAttachmentCreateUploadUrlInput.Type,
+    bytes: Uint8Array,
   ) {
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name: `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType: "application/x-git-bundle",
-          sizeBytes: packed.bundleBytes,
-        },
-      })
+      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, { upload })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
       .resolve(environmentId)
@@ -578,20 +616,10 @@ const make = Effect.gen(function* () {
           (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
         ),
       );
-    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ThreadHandoffError({
-            reason: "failed",
-            message: "The bundle could not be read.",
-            cause,
-          }),
-      ),
-    );
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, "application/x-git-bundle")),
+          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, upload.mimeType)),
         ),
       )
       .pipe(
@@ -616,6 +644,93 @@ const make = Effect.gen(function* () {
     }
     return prepared.attachmentId;
   });
+
+  /** Uploads the bundle there. */
+  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    environmentId: EnvironmentId,
+    packed: HandoffGit.HandoffPackage,
+  ) {
+    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadHandoffError({
+            reason: "failed",
+            message: "The bundle could not be read.",
+            cause,
+          }),
+      ),
+    );
+    return yield* uploadBytes(
+      scope,
+      environmentId,
+      {
+        type: "file",
+        name: `${packed.snapshot.slice(0, 12)}.bundle`,
+        mimeType: "application/x-git-bundle",
+        sizeBytes: packed.bundleBytes,
+      },
+      bytes,
+    );
+  });
+
+  /**
+   * Uploads one attachment of a moved message there, with the digest it must arrive with. One
+   * that cannot go (gone here, or a type or size the upload route refuses) is left behind,
+   * unless the move must be complete.
+   */
+  const sendAttachment =
+    (
+      scope: McpInvocationContext.McpThreadInvocationScope,
+      environmentId: EnvironmentId,
+      requireComplete: boolean,
+    ) =>
+    (attachment: ChatAttachment) =>
+      Effect.gen(function* () {
+        const cannot = (why: string) =>
+          requireComplete
+            ? Effect.fail(
+                new ThreadHandoffError({
+                  reason: "refused",
+                  message: `Attachment '${attachment.name}' cannot move: ${why}.`,
+                }),
+              )
+            : Effect.succeed(null);
+        const upload: typeof AgentAttachmentCreateUploadUrlInput.Type | null =
+          attachment.type === "image" &&
+          isProviderSendTurnSupportedImageMimeType(attachment.mimeType) &&
+          attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
+            ? {
+                type: "image",
+                name: attachment.name,
+                mimeType: attachment.mimeType.toLowerCase() as ProviderImageMimeType,
+                sizeBytes: attachment.sizeBytes,
+              }
+            : attachment.type === "file" &&
+                attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES
+              ? {
+                  type: "file",
+                  name: attachment.name,
+                  mimeType: attachment.mimeType,
+                  sizeBytes: attachment.sizeBytes,
+                }
+              : null;
+        if (upload === null) return yield* cannot("too large or not a kind that can move");
+        const file = resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+        const bytes =
+          file === null
+            ? null
+            : yield* fileSystem.readFile(file).pipe(Effect.orElseSucceed(() => null));
+        if (bytes === null || bytes.byteLength !== attachment.sizeBytes) {
+          return yield* cannot("its file is missing on this machine");
+        }
+        const sha256 = Hex.encode(yield* crypto.digest(Digest.sha256, bytes).pipe(Effect.orDie));
+        const id = yield* uploadBytes(scope, environmentId, upload, bytes);
+        return {
+          attachment: { ...attachment, id: ChatAttachmentId.make(id) },
+          sha256,
+        } satisfies OrchestratorMcpImportedAttachment;
+      });
 
   /** The move itself, from `departing`: package, send, import, then mark departed. */
   const recovering = new Map<ThreadId, string>();
@@ -777,6 +892,7 @@ const make = Effect.gen(function* () {
           threadId,
           subagentReports(subagents, extras),
           handoff.continueOnDestination === false,
+          sendAttachment(scope, handoff.environmentId, handoff.continueOnDestination === false),
         ),
         ...(handoff.continueOnDestination === false
           ? {}

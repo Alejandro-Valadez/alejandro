@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { AuthMcpClientAccess } from "./auth.ts";
+import { ChatAttachment, PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "./chatAttachment.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -757,11 +758,26 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
 });
 export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
 
+/**
+ * A file a moved message carried, uploaded there first with t3_attachment_prepare_upload, so
+ * `attachment.id` is the pending upload. `sha256` is the sender's digest of the bytes.
+ */
+export const OrchestratorMcpImportedAttachment = Schema.Struct({
+  attachment: ChatAttachment,
+  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+});
+export type OrchestratorMcpImportedAttachment = typeof OrchestratorMcpImportedAttachment.Type;
+
 /** One message of a conversation moved here from another environment. */
 export const OrchestratorMcpImportedMessage = Schema.Struct({
   role: Schema.Literals(["user", "assistant"]),
   text: Schema.String.check(Schema.isMaxLength(200_000)),
   createdAt: IsoDateTime,
+  attachments: Schema.optional(
+    Schema.Array(OrchestratorMcpImportedAttachment).check(
+      Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS),
+    ),
+  ),
 });
 export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
 
