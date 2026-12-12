@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
-import { desktopUpdateChannelOf, upstreamCliReleaseVersion } from "@t3tools/shared/cliRelease";
+import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
@@ -3910,11 +3910,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   if (!options.skipBuild) {
     yield* Effect.log("[desktop-artifact] Building desktop/server/web artifacts...");
-    yield* buildDesktopBundlesUnlocked(
-      repoRoot,
-      upstreamCliReleaseVersion(appVersion),
-      options.verbose,
-    );
+    // The full version, so linked clients never take this server for the upstream release.
+    yield* buildDesktopBundlesUnlocked(repoRoot, appVersion, options.verbose);
   }
 
   const requiredBuildInputs = [

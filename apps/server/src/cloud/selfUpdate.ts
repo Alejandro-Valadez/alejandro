@@ -24,6 +24,7 @@ import {
   CLI_RELEASE_BASE_URL_ENV,
   cliReleaseChannelOf,
   crossesReleaseTrack,
+  isAlejandroBuild,
 } from "@t3tools/shared/cliRelease";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -116,6 +117,15 @@ export const pruneRuntimesOnStart = Effect.fn("cloud.server_self_update.prune_on
 /** The client checks this when planning; the host checks again because its database may have
  * moved on since (another client updated it). Stable and Nightly each build their own commits,
  * so crossing tracks needs the target release to know every migration this database holds. */
+/** An Alejandro server never becomes the upstream release of the same name, which lacks its changes. */
+export function forkReplacementRefusal(
+  serverVersion: string,
+  targetVersion: string,
+): string | null {
+  if (!isAlejandroBuild(serverVersion) || isAlejandroBuild(targetVersion)) return null;
+  return `This server runs the Alejandro build ${serverVersion}. t3@${targetVersion} is the upstream release without its changes, so it stays on this build.`;
+}
+
 export function trackSwitchBlockReason(input: {
   readonly serverVersion: string;
   readonly targetVersion: string;
@@ -202,6 +212,8 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
       );
     }
 
+    const forkRefusal = forkReplacementRefusal(packageJson.version, input.targetVersion);
+    if (forkRefusal !== null) return yield* failWith(forkRefusal);
     const unsafeCrossing = crossesTrackUnsafely(input);
     if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
     const targetVersion = input.targetVersion.trim();

@@ -87,6 +87,11 @@ export const CLI_RELEASE_CHANNELS: ReadonlyArray<CliReleaseChannel> = [
 
 const ALEJANDRO_NIGHTLY_REVISION = /^(\d+\.\d+\.\d+-nightly\.\d{8}\.\d+)\.alejandro\.[1-9]\d*$/;
 
+/** Whether a version is an Alejandro build, which only another Alejandro build may replace. */
+export function isAlejandroBuild(version: string): boolean {
+  return ALEJANDRO_NIGHTLY_REVISION.test(version.trim());
+}
+
 export function upstreamCliReleaseVersion(version: string): string {
   return ALEJANDRO_NIGHTLY_REVISION.exec(version)?.[1] ?? version;
 }

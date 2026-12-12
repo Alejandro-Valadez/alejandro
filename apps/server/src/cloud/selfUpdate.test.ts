@@ -537,3 +537,20 @@ it("a host crosses tracks only to a release that knows its whole database", () =
     }),
   ).toContain("Cannot confirm");
 });
+
+it("an Alejandro server never becomes the upstream release of the same name", () => {
+  const fork = "0.1.16-nightly.20261211.6068.alejandro.2";
+  expect(ServerSelfUpdate.forkReplacementRefusal(fork, "0.1.16-nightly.20261211.6068")).toContain(
+    "stays on this build",
+  );
+  expect(
+    ServerSelfUpdate.forkReplacementRefusal(fork, "0.1.16-nightly.20261212.6101.alejandro.1"),
+  ).toBeNull();
+  // An upstream server still follows upstream releases.
+  expect(
+    ServerSelfUpdate.forkReplacementRefusal(
+      "0.1.16-nightly.20261209.5967",
+      "0.1.16-nightly.20261211.6068",
+    ),
+  ).toBeNull();
+});
