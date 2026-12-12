@@ -162,7 +162,6 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as LendingPolicy from "../background/LendingPolicy.ts";
-import * as HostResources from "../resourceTelemetry/HostResources.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -210,8 +209,6 @@ type TerminalTaskStatus = Extract<
   OrchestratorMcpDelegateTaskResult["status"],
   "completed" | "failed" | "cancelled" | "interrupted"
 >;
-
-const BORROW_BELOW_AVAILABLE_BYTES = 3e9;
 
 export interface OrchestratorMcpServiceShape {
   readonly capabilities: (
@@ -1534,21 +1531,12 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
-  // Auto-borrow sends a task to a lending machine only while this one is short of memory or CPU.
+  // Auto-borrow offers every untargeted task to a lending machine first; whether a
+  // lender is healthy and has this exact checkout is decided in RemoteDelegation.borrow.
   const shouldBorrow = Effect.gen(function* () {
     const lending = yield* Effect.serviceOption(LendingPolicy.LendingPolicy);
-    const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
-    if (Option.isNone(lending) || Option.isNone(hostResources)) return false;
-    if (!(yield* lending.value.autoBorrow)) return false;
-    const [snapshot, pressure] = yield* Effect.all(
-      [hostResources.value.read, hostResources.value.readPressure],
-      { concurrency: "unbounded" },
-    );
-    return (
-      pressure.memory !== "none" ||
-      pressure.cpu !== "none" ||
-      snapshot.availableMemoryBytes < BORROW_BELOW_AVAILABLE_BYTES
-    );
+    if (Option.isNone(lending)) return false;
+    return yield* lending.value.autoBorrow;
   });
 
   const requireProject = (projectId: ProjectId) =>

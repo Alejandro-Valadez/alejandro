@@ -22305,7 +22305,7 @@
     " minut i poza godzinami szkolnymi. Ich praca zatrzymuje się, gdy tylko wrócisz albo odłączysz zasilanie."
   ],
   "78919f70690dca1d": "Użyczaj tej maszyny, gdy jest bezczynna",
-  "b1d3c473fb34656f": "Gdy tej maszynie brakuje pamięci lub CPU, delegowane zadania bez wskazanej maszyny trafiają do połączonej maszyny, która użycza mocy.",
+  "5f1c65955265bea9": "Delegowane zadania bez wskazanej maszyny trafiają najpierw do połączonej maszyny, która użycza mocy i ma ten projekt czysty na tym samym commicie. W przeciwnym razie działają tutaj.",
   "0ea1d3060c625331": "Pożyczaj bezczynne połączone maszyny",
   "619cf5d100aff259": "dokument google docs kamuflaż pisanie strona wygląd document disguise writing page look",
   "61098e75cfb8834b": "pożyczanie mocy bezczynny zasilanie godziny szkolne połączona maszyna delegowanie laptop",

@@ -19195,7 +19195,7 @@
     " minutes, and outside school hours. Their work stops as soon as you come back or unplug."
   ],
   "78919f70690dca1d": "Lend this machine when idle",
-  "b1d3c473fb34656f": "When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.",
+  "5f1c65955265bea9": "Delegated tasks that name no machine go first to a linked machine that is lending and has this project clean at the same commit. Otherwise they run here.",
   "0ea1d3060c625331": "Borrow idle linked machines",
   "619cf5d100aff259": "document google docs disguise writing page look",
   "61098e75cfb8834b": "borrow compute idle plugged in school hours linked machine delegate laptop",

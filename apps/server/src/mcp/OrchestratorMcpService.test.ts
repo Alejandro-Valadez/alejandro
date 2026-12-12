@@ -13,6 +13,8 @@ import {
   type OrchestratorMcpCapabilitiesResult,
   type Project,
   OrchestratorMcpTarget,
+  type OrchestratorMcpDelegateTaskInput,
+  OrchestratorMcpFailure,
   type OrchestrationV2ThreadShell,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
@@ -73,6 +75,7 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as ServerSettings from "../serverSettings.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as LendingPolicy from "../background/LendingPolicy.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
@@ -4702,4 +4705,109 @@ describe("OrchestratorMcpService thread stop", () => {
       }).pipe(Effect.provide(layerTest));
     }),
   );
+
+  describe("auto-borrow", () => {
+    const scope: McpInvocationScope = {
+      environmentId: EnvironmentId.make("environment:auto-borrow"),
+      requestNamespace: "provider-session:auto-borrow",
+      thread: {
+        threadId: ThreadId.make("thread:auto-borrow-parent"),
+        providerSessionId: "provider-session:auto-borrow",
+        providerInstanceId: ProviderInstanceId.make("codex"),
+      },
+      client: undefined,
+      capabilities: new Set(["orchestration"]),
+      issuedAt: 1,
+    };
+    // No HostResources service is provided: this machine reports no memory or CPU pressure.
+    const attempt = (
+      autoBorrow: boolean,
+      lender: "lends" | "declines",
+      input: Partial<OrchestratorMcpDelegateTaskInput> = {},
+    ) =>
+      Effect.gen(function* () {
+        const borrows: Array<unknown> = [];
+        let ranLocally = false;
+        const dependencies = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          ServerSettings.layerTest(),
+          Layer.succeed(
+            LendingPolicy.LendingPolicy,
+            LendingPolicy.LendingPolicy.of({
+              status: Effect.succeed({ available: false, reason: "disabled" }),
+              autoBorrow: Effect.succeed(autoBorrow),
+              workspaceHead: () => Effect.succeed("0123456789abcdef"),
+            }),
+          ),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({
+            borrow: (_scope, request) =>
+              Effect.sync(() => borrows.push(request)).pipe(
+                // A lender that takes the task ends the call here; this test checks only routing.
+                Effect.andThen(
+                  lender === "lends"
+                    ? Effect.fail(
+                        new OrchestratorMcpFailure({
+                          code: "orchestration_error",
+                          message: "lent",
+                        }),
+                      )
+                    : Effect.succeedNone,
+                ),
+              ),
+          }),
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            getThreadRecords: () =>
+              Effect.sync(() => {
+                ranLocally = true;
+              }).pipe(Effect.andThen(Effect.die("local-run"))),
+          }),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
+          Layer.mock(ProjectService.ProjectService)({}),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        );
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* service
+            .delegateTask(scope, { task: "Run the suite.", mode: "async", ...input })
+            .pipe(Effect.exit);
+        }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
+        return { borrows: borrows.length, ranLocally };
+      });
+
+    it.effect("offers an untargeted task to a lender without local resource pressure", () =>
+      Effect.gen(function* () {
+        assert.deepEqual(yield* attempt(true, "lends"), { borrows: 1, ranLocally: false });
+      }),
+    );
+
+    it.effect("runs here when no lender takes the task", () =>
+      Effect.gen(function* () {
+        assert.deepEqual(yield* attempt(true, "declines"), { borrows: 1, ranLocally: true });
+      }),
+    );
+
+    it.effect("never borrows unless the owner opted in", () =>
+      Effect.gen(function* () {
+        assert.deepEqual(yield* attempt(false, "lends"), { borrows: 0, ranLocally: true });
+      }),
+    );
+
+    it.effect("never borrows a task that names a target or asks for a worktree", () =>
+      Effect.gen(function* () {
+        for (const input of [
+          { target: { providerInstanceId: ProviderInstanceId.make("codex") } },
+          { target: { projectId: ProjectId.make("project:auto-borrow") } },
+          { isolation: "worktree" as const },
+        ]) {
+          assert.deepEqual(yield* attempt(true, "lends", input), {
+            borrows: 0,
+            ranLocally: true,
+          });
+        }
+      }),
+    );
+  });
 });

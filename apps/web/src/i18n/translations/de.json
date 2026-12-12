@@ -20539,7 +20539,7 @@
     " Minuten inaktiv ist und keine Schulzeit ist. Ihre Arbeit stoppt, sobald du zurückkommst oder das Netzteil ziehst."
   ],
   "78919f70690dca1d": "Diesen Rechner bei Inaktivität verleihen",
-  "b1d3c473fb34656f": "Wenn diesem Rechner Arbeitsspeicher oder CPU fehlen, gehen delegierte Aufgaben ohne Zielrechner an einen verknüpften Rechner, der gerade verleiht.",
+  "5f1c65955265bea9": "Delegierte Aufgaben ohne Zielrechner gehen zuerst an einen verknüpften Rechner, der gerade verleiht und dieses Projekt sauber auf demselben Commit hat. Sonst laufen sie hier.",
   "0ea1d3060c625331": "Inaktive verknüpfte Rechner nutzen",
   "619cf5d100aff259": "dokument google docs tarnung schreiben seite aussehen",
   "61098e75cfb8834b": "rechenleistung leihen inaktiv netzteil schulzeit verknüpfter rechner delegieren laptop",

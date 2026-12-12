@@ -20175,7 +20175,7 @@
     " minutes et hors des heures de cours. Leur travail s'arrête dès que vous revenez ou débranchez."
   ],
   "78919f70690dca1d": "Prêter cette machine quand elle est inactive",
-  "b1d3c473fb34656f": "Quand cette machine manque de mémoire ou de CPU, les tâches déléguées qui ne nomment aucune machine vont à une machine liée qui prête.",
+  "5f1c65955265bea9": "Les tâches déléguées qui ne nomment aucune machine vont d’abord à une machine liée qui prête et a ce projet propre au même commit. Sinon, elles s’exécutent ici.",
   "0ea1d3060c625331": "Emprunter les machines liées inactives",
   "619cf5d100aff259": "document google docs camouflage écriture page apparence",
   "61098e75cfb8834b": "emprunter calcul inactif branché heures de cours machine liée déléguer portable",

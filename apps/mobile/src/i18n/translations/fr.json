@@ -12907,7 +12907,7 @@
   "78919f70690dca1d": "Prêter cette machine quand elle est inactive",
   "822f270addc87a09": "Prêter les ressources uniquement sur secteur, après 10 minutes d’inactivité et en dehors des heures de cours.",
   "0ea1d3060c625331": "Emprunter les machines liées inactives",
-  "b1d3c473fb34656f": "Quand cette machine manque de mémoire ou de CPU, les tâches déléguées qui ne nomment aucune machine vont à une machine liée qui prête.",
+  "5f1c65955265bea9": "Les tâches déléguées qui ne nomment aucune machine vont d’abord à une machine liée qui prête et a ce projet propre au même commit. Sinon, elles s’exécutent ici.",
   "729e9d00ebec5e32": "Seule la conversation est déplacée. Les fichiers à destination restent inchangés. Cette copie devient accessible en lecture seule.",
   "133c85201bcbbd61": "Les fichiers sont déjà à destination ; déplacer uniquement la conversation.",
   "200fab0f6c8407fb": "Déplacer uniquement la conversation",

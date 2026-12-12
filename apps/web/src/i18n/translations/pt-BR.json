@@ -20193,7 +20193,7 @@
     " minutos e fora do horário escolar. O trabalho delas para assim que você voltar ou tirar da tomada."
   ],
   "78919f70690dca1d": "Emprestar esta máquina quando ociosa",
-  "b1d3c473fb34656f": "Quando esta máquina ficar sem memória ou CPU, tarefas delegadas que não indicam máquina vão para uma máquina vinculada que esteja emprestando.",
+  "5f1c65955265bea9": "Tarefas delegadas que não indicam máquina vão primeiro para uma máquina vinculada que esteja emprestando e tenha este projeto limpo no mesmo commit. Caso contrário, rodam aqui.",
   "0ea1d3060c625331": "Usar máquinas vinculadas ociosas",
   "619cf5d100aff259": "documento google docs disfarce escrever página aparência",
   "61098e75cfb8834b": "pegar emprestado computação ocioso tomada horário escolar máquina vinculada delegar notebook",

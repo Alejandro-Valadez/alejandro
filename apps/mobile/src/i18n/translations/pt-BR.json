@@ -13008,7 +13008,7 @@
   "78919f70690dca1d": "Emprestar esta máquina quando ociosa",
   "822f270addc87a09": "Emprestar recursos apenas na tomada, após 10 minutos de inatividade e fora do horário escolar.",
   "0ea1d3060c625331": "Usar máquinas vinculadas ociosas",
-  "b1d3c473fb34656f": "Quando esta máquina ficar sem memória ou CPU, tarefas delegadas que não indicam máquina vão para uma máquina vinculada que esteja emprestando.",
+  "5f1c65955265bea9": "Tarefas delegadas que não indicam máquina vão primeiro para uma máquina vinculada que esteja emprestando e tenha este projeto limpo no mesmo commit. Caso contrário, rodam aqui.",
   "729e9d00ebec5e32": "Apenas a conversa é movida. Os arquivos no destino permanecem inalterados. Esta cópia passa a ser somente leitura.",
   "133c85201bcbbd61": "Os arquivos já estão no destino; mover apenas a conversa.",
   "200fab0f6c8407fb": "Mover apenas a conversa",

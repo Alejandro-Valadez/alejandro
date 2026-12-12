@@ -12702,7 +12702,7 @@
   "78919f70690dca1d": "Låna ut den här datorn när den är inaktiv",
   "822f270addc87a09": "Låna bara ut resurser med nätström, efter 10 minuters inaktivitet och utanför skoltid.",
   "0ea1d3060c625331": "Låna inaktiva länkade datorer",
-  "b1d3c473fb34656f": "När den här datorn får ont om minne eller CPU går delegerade uppgifter som inte anger någon dator till en länkad dator som lånar ut.",
+  "5f1c65955265bea9": "Delegerade uppgifter som inte anger någon dator går först till en länkad dator som lånar ut och har det här projektet rent på samma commit. Annars körs de här.",
   "729e9d00ebec5e32": "Bara konversationen flyttas. Filerna på måldatorn ändras inte. Den här kopian blir skrivskyddad.",
   "133c85201bcbbd61": "Filerna finns redan på måldatorn; flytta bara konversationen.",
   "200fab0f6c8407fb": "Flytta bara konversationen",

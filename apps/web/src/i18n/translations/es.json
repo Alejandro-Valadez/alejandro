@@ -20157,7 +20157,7 @@
     " minutos y fuera del horario escolar. Su trabajo se detiene en cuanto vuelves o lo desenchufas."
   ],
   "78919f70690dca1d": "Prestar esta máquina cuando esté inactiva",
-  "b1d3c473fb34656f": "Cuando a esta máquina le falte memoria o CPU, las tareas delegadas que no indican máquina van a una máquina vinculada que esté prestando.",
+  "5f1c65955265bea9": "Las tareas delegadas que no indican máquina van primero a una máquina vinculada que esté prestando y tenga este proyecto limpio en el mismo commit. Si no, se ejecutan aquí.",
   "0ea1d3060c625331": "Usar máquinas vinculadas inactivas",
   "619cf5d100aff259": "documento google docs disfraz escribir página aspecto",
   "61098e75cfb8834b": "pedir prestado cómputo inactivo enchufado horario escolar máquina vinculada delegar portátil",

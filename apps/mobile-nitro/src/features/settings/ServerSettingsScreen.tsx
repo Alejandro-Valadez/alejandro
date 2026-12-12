@@ -893,7 +893,7 @@ export function ServerSettingsScreen() {
                 title={m(msg("Borrow idle linked machines"))}
                 description={m(
                   msg(
-                    "When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.",
+                    "Delegated tasks that name no machine go first to a linked machine that is lending and has this project clean at the same commit. Otherwise they run here.",
                   ),
                 )}
                 value={uniform("computeLending")?.autoBorrow ?? null}

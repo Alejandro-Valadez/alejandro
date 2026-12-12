@@ -585,7 +585,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     label={gt`Borrow idle linked machines`}
                     subtitle={managedSubtitle(
                       "computeLending",
-                      gt`When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.`,
+                      gt`Delegated tasks that name no machine go first to a linked machine that is lending and has this project clean at the same commit. Otherwise they run here.`,
                     )}
                     value={uniform("computeLending")?.autoBorrow ?? null}
                     disabled={disabledFor("computeLending")}

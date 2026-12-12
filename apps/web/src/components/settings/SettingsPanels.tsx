@@ -2565,7 +2565,7 @@ export function MaintenanceSettingsPanel() {
               serverScoped
               settingKeys={["computeLending"]}
               {...setting("compute-borrowing")}
-              description={gt`When this machine runs short of memory or CPU, delegated tasks that name no machine go to a linked machine that is lending.`}
+              description={gt`Delegated tasks that name no machine go first to a linked machine that is lending and has this project clean at the same commit. Otherwise they run here.`}
               control={
                 <ScopedSwitch
                   settingKeys={["computeLending"]}

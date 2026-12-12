@@ -19621,7 +19621,7 @@
     " minuter och utanför skoltid. Deras arbete stoppas så fort du kommer tillbaka eller drar ur sladden."
   ],
   "78919f70690dca1d": "Låna ut den här datorn när den är inaktiv",
-  "b1d3c473fb34656f": "När den här datorn får ont om minne eller CPU går delegerade uppgifter som inte anger någon dator till en länkad dator som lånar ut.",
+  "5f1c65955265bea9": "Delegerade uppgifter som inte anger någon dator går först till en länkad dator som lånar ut och har det här projektet rent på samma commit. Annars körs de här.",
   "0ea1d3060c625331": "Låna inaktiva länkade datorer",
   "619cf5d100aff259": "dokument google docs förklädnad skriva sida utseende",
   "61098e75cfb8834b": "låna beräkning inaktiv inkopplad skoltid länkad dator delegera laptop",

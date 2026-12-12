@@ -12947,7 +12947,7 @@
   "78919f70690dca1d": "Prestar esta máquina cuando esté inactiva",
   "822f270addc87a09": "Prestar recursos solo con alimentación de CA, tras 10 minutos de inactividad y fuera del horario escolar.",
   "0ea1d3060c625331": "Usar máquinas vinculadas inactivas",
-  "b1d3c473fb34656f": "Cuando a esta máquina le falte memoria o CPU, las tareas delegadas que no indican máquina van a una máquina vinculada que esté prestando.",
+  "5f1c65955265bea9": "Las tareas delegadas que no indican máquina van primero a una máquina vinculada que esté prestando y tenga este proyecto limpio en el mismo commit. Si no, se ejecutan aquí.",
   "729e9d00ebec5e32": "Solo se mueve la conversación. Los archivos del destino no cambian. Esta copia pasa a ser de solo lectura.",
   "133c85201bcbbd61": "Los archivos ya están en el destino; mover solo la conversación.",
   "200fab0f6c8407fb": "Mover solo la conversación",
