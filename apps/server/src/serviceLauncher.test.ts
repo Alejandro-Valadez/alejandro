@@ -47,6 +47,10 @@ const spawnHook = vi.hoisted(() => ({
   current: undefined as ((child: NodeChildProcess.ChildProcess) => void) | undefined,
 }));
 
+// Windows without Developer Mode denies file symlinks. Keep the link text on disk so
+// overwriting the link during restore is still observable, even when the target is missing.
+const fileLinks = vi.hoisted(() => new Map<string, string>());
+
 const failRm = vi.hoisted(() => ({ path: undefined as string | undefined }));
 
 const slowRm = vi.hoisted(() => ({
@@ -66,18 +70,39 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       ? Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES" }))
       : actual.rm(path, options);
   };
-  return { ...actual, rm };
+  return {
+    ...actual,
+    rm,
+    realpath: (file: string) => actual.realpath(fileLinks.get(file) ?? file),
+    readlink: (file: string) =>
+      fileLinks.has(file) ? actual.readFile(file, "utf8") : actual.readlink(file),
+  };
 });
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeChildProcess>();
+  // The manager fixtures are Node scripts so they also run on hosts without /bin/sh.
+  const { promisify } = await import("node:util");
+  const run = promisify(actual.execFile);
+  const execFile = Object.assign(actual.execFile.bind(null), {
+    [promisify.custom]: (file: string, args: string[], options: NodeChildProcess.ExecFileOptions) =>
+      file === "busctl"
+        ? run(process.execPath, [`${process.env.PATH}/busctl.cjs`, ...args], options)
+        : run(file, args, options),
+  });
   const spawn = (...args: Parameters<typeof actual.spawn>) => {
-    const child = actual.spawn(...args);
+    const [command, argv, options] = args;
+    // Windows cannot launch a shebang script. Run the same fixture through Node.
+    const child = command.endsWith("\\t3.exe")
+      ? actual.spawn(process.execPath, [command.slice(0, -4), ...argv], options)
+      : command === "systemctl"
+        ? actual.spawn(process.execPath, [`${process.env.PATH}/systemctl.cjs`, ...argv], options)
+        : actual.spawn(...args);
     spawnedChildren.push(child);
     spawnHook.current?.(child);
     return child;
   };
-  return { ...actual, spawn: spawn as typeof actual.spawn };
+  return { ...actual, execFile, spawn: spawn as typeof actual.spawn };
 });
 
 const writeSparseFile = (filePath: string, size: number) =>
@@ -97,12 +122,15 @@ it("orders exact semantic versions without treating build metadata as precedence
   assert.equal(compareExactServiceVersions("2.0.0+one", "2.0.0+two"), 0);
 });
 
-const unitPlan = (root: string, version: string) => ({
-  program: [`${root}/runtime/versions/${version}/t3`, "__service-launcher"],
-  baseDir: root,
-  logPath: `${root}/logs/boot-service.log`,
-  unitPath: `${root}/unit/t3code.service`,
-});
+const unitPlan = (directory: string, version: string) => {
+  const root = directory.replaceAll("\\", "/");
+  return {
+    program: [`${root}/runtime/versions/${version}/t3`, "__service-launcher"],
+    baseDir: root,
+    logPath: `${root}/logs/boot-service.log`,
+    unitPath: `${root}/unit/t3code.service`,
+  };
+};
 
 const writeFakeRuntime = (
   fs: FileSystem.FileSystem,
@@ -113,7 +141,17 @@ const writeFakeRuntime = (
   Effect.gen(function* () {
     const entryPath = path.join(versionDir, "t3");
     yield* fs.makeDirectory(versionDir, { recursive: true });
-    yield* fs.writeFileString(entryPath, `#!${process.execPath}\n${childSource}`);
+    const windows = path.sep === "\\";
+    const stopOverIpc = `
+process.on("message", (message) => {
+  if (message.type === "stop" && !process.emit("SIGTERM")) process.exit(0);
+});
+`;
+    yield* fs.writeFileString(
+      entryPath,
+      `#!${process.execPath}\n${childSource}\n${windows ? stopOverIpc : ""}`,
+    );
+    if (windows) yield* fs.link(entryPath, `${entryPath}.exe`);
     yield* fs.chmod(entryPath, 0o755);
     yield* fs.writeFileString(
       path.join(versionDir, ".install-complete"),
@@ -449,7 +487,10 @@ setInterval(() => {}, 1_000);
         const path = yield* Path.Path;
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-xdg-" });
         const home = path.join(root, "home");
-        const managerUnitDir = path.join(home, ".config", "systemd", "user");
+        const managerUnitDir = path
+          .join(home, ".config", "systemd", "user")
+          .replace(/^[A-Za-z]:/, "")
+          .replaceAll("\\", "/");
         const unitPath = path.join(managerUnitDir, "t3code.service");
         const render = (version: string) =>
           renderBootServiceUnit({ ...unitPlan(root, version), unitPath });
@@ -463,15 +504,14 @@ setInterval(() => {}, 1_000);
           data: [`${managerUnitDir}.control`, managerUnitDir, "/usr/lib/systemd/user"],
         });
         yield* fs.writeFileString(
-          path.join(bin, "busctl"),
-          `#!/bin/sh\nprintf '%s\\n' '${unitPathJson}'\n`,
+          path.join(bin, "busctl.cjs"),
+          `process.stdout.write(${JSON.stringify(unitPathJson)});`,
         );
         yield* fs.writeFileString(
-          path.join(bin, "systemctl"),
-          `#!/bin/sh\n[ "$*" = "--user daemon-reload" ] && echo reload >> '${path.join(root, "reloads")}'\n`,
+          path.join(bin, "systemctl.cjs"),
+          `if (process.argv.slice(2).join(" ") !== "--user daemon-reload") process.exit(1);
+require("node:fs").appendFileSync(${JSON.stringify(path.join(root, "reloads"))}, "reload\\n");`,
         );
-        yield* fs.chmod(path.join(bin, "busctl"), 0o755);
-        yield* fs.chmod(path.join(bin, "systemctl"), 0o755);
         yield* writeFakeRuntime(
           fs,
           path,
@@ -875,7 +915,9 @@ process.exit(0);
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service 100% & <test>-" });
+      const root = yield* fs.makeTempDirectoryScoped({
+        prefix: path.sep === "\\" ? "t3-service 100% & [test]-" : "t3-service 100% & <test>-",
+      });
       const statePath = path.join(root, "runtime", "service-state.json");
       const databasePath = path.join(root, "userdata", "state.sqlite");
       const activatedPath = path.join(root, "activated");
@@ -1126,26 +1168,47 @@ if (context.update?.status === "pending") {
         const databasePath = path.join(root, "userdata", "state.sqlite");
         const databaseFile =
           kind === "file" ? databasePath : path.join(root, "data", "original.sqlite");
-        const linkTarget = kind === "dangling symlink" ? "../original.sqlite" : databaseFile;
+        const linkTarget =
+          kind === "dangling symlink" ? path.join("..", "original.sqlite") : databaseFile;
         const original = "database before migration";
         yield* fs.makeDirectory(path.dirname(databaseFile), { recursive: true });
         if (kind === "dangling symlink") {
           yield* fs.makeDirectory(path.join(root, "data", "sub"));
-          yield* fs.symlink(path.join(root, "data", "sub"), path.dirname(databasePath));
+          yield* Effect.promise(() =>
+            NodeFSP.symlink(path.join(root, "data", "sub"), path.dirname(databasePath), "junction"),
+          );
         } else {
           yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
         }
         yield* fs.writeFileString(databaseFile, original);
-        if (kind !== "file") yield* fs.symlink(linkTarget, databasePath);
+        if (kind !== "file") {
+          const linked = yield* Effect.promise(async () => {
+            try {
+              await NodeFSP.symlink(linkTarget, databasePath);
+              return true;
+            } catch (cause) {
+              if (path.sep !== "\\" || (cause as NodeJS.ErrnoException).code !== "EPERM") throw cause;
+              return false;
+            }
+          });
+          if (!linked) {
+            yield* fs.writeFileString(databasePath, linkTarget);
+            yield* Effect.acquireRelease(
+              Effect.sync(() => fileLinks.set(databasePath, databaseFile)),
+              () => Effect.sync(() => fileLinks.delete(databasePath)),
+            );
+          }
+        }
         const encodedDatabasePath = JSON.stringify(databasePath);
         const childSource = `
 import { realpathSync, unlinkSync, writeFileSync } from "node:fs";
 const context = JSON.parse(process.env.T3_SERVICE_LAUNCHER_CONTEXT);
 if (context.update?.status === "pending") {
-  writeFileSync(context.update.dbPath, "database after migration");
+  const target = ${fileLinks.has(databasePath) ? JSON.stringify(databaseFile) : "context.update.dbPath"};
+  writeFileSync(target, "database after migration");
   writeFileSync(context.update.dbPath + "-wal", "trial wal");
   writeFileSync(context.update.dbPath + "-shm", "trial shm");
-  ${kind === "dangling symlink" ? "unlinkSync(realpathSync(context.update.dbPath));" : ""}
+  ${kind === "dangling symlink" ? "unlinkSync(realpathSync(target));" : ""}
   process.exit(1);
 } else if (context.update === undefined) {
   process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: ${encodedDatabasePath} });
@@ -1184,7 +1247,12 @@ if (context.update?.status === "pending") {
         assert.equal(state.activeVersion, "1.0.0");
         assert.equal(state.update?.status, "rolled-back");
         assert.equal(yield* fs.readFileString(databaseFile), original);
-        if (kind !== "file") assert.equal(yield* fs.readLink(databasePath), linkTarget);
+        if (kind !== "file") {
+          const target = yield* (fileLinks.has(databasePath)
+            ? fs.readFileString(databasePath)
+            : fs.readLink(databasePath));
+          assert.equal(target, linkTarget);
+        }
         assert.isFalse(yield* fs.exists(path.join(root, "original.sqlite")));
         assert.isFalse(yield* fs.exists(`${databasePath}-wal`));
         assert.isFalse(yield* fs.exists(`${databasePath}-shm`));
@@ -1206,9 +1274,16 @@ if (context.update?.status === "pending") {
         const statePath = path.join(root, "runtime", "service-state.json");
         const databasePath = path.join(root, "userdata", "state.sqlite");
         const observationsPath = path.join(root, "observations.json");
-        yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
-        // SQLite keeps -wal beside the symlink's target, so the backup must restore it there.
-        yield* fs.symlink("actual.sqlite", databasePath);
+        // Unix SQLite resolves a file link before choosing its WAL path. Windows
+        // opens the named path, so link the directory containing all three files.
+        if (path.sep === "\\") {
+          const data = path.join(root, "data");
+          yield* fs.makeDirectory(data);
+          yield* Effect.promise(() => NodeFSP.symlink(data, path.dirname(databasePath), "junction"));
+        } else {
+          yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
+          yield* fs.symlink("actual.sqlite", databasePath);
+        }
         const seed = new NodeSqlite.DatabaseSync(databasePath);
         seed.exec(`
         PRAGMA journal_mode = ${journalMode};

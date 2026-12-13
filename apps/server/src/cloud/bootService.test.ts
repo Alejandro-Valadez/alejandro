@@ -1,5 +1,8 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- directory junctions need Node's symlink type.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
+import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -83,6 +86,25 @@ it.each([
 
 const macInstallerPath =
   "/opt/homebrew/bin:/Users/theo/.npm-global/bin:/Users/theo/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
+
+// The simulated managers need Unix absolute paths, including inside colon-separated PATH.
+const unixPath = (value: string) => value.replace(/^[A-Za-z]:\\/, "/").replaceAll("\\", "/");
+const fixtureServices = Layer.mergeAll(
+  NodeServices.layer,
+  NodePath.layerPosix,
+  Layer.effect(HostProcess.WorkingDirectory, Effect.map(HostProcess.WorkingDirectory, unixPath)),
+  Layer.effect(
+    FileSystem.FileSystem,
+    Effect.map(FileSystem.FileSystem, (fs) =>
+      FileSystem.FileSystem.of({
+        ...fs,
+        makeTempDirectoryScoped: (options) =>
+          fs.makeTempDirectoryScoped(options).pipe(Effect.map(unixPath)),
+        realPath: (file) => fs.realPath(file).pipe(Effect.map(unixPath)),
+      }),
+    ),
+  ).pipe(Layer.provide(NodeServices.layer)),
+);
 
 const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   platform: NodeJS.Platform = "linux",
@@ -288,10 +310,13 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     serviceInstallBinDir: string | null | undefined = installBinDir,
   ) =>
     Effect.gen(function* () {
-      const paths = pinnedRuntimePaths(path, serviceBaseDir, cliVersion, platform);
-      yield* fs.makeDirectory(path.dirname(paths.entryPath), { recursive: true });
-      yield* fs.writeFileString(paths.entryPath, "#!/bin/sh\n");
-      yield* fs.writeFileString(paths.sentinelPath, `${cliVersion}\n`);
+      // Windows cannot create the quoted path used to check pre-install validation.
+      if (!serviceBaseDir.includes('"')) {
+        const paths = pinnedRuntimePaths(path, serviceBaseDir, cliVersion, platform);
+        yield* fs.makeDirectory(path.dirname(paths.entryPath), { recursive: true });
+        yield* fs.writeFileString(paths.entryPath, "#!/bin/sh\n");
+        yield* fs.writeFileString(paths.sentinelPath, `${cliVersion}\n`);
+      }
       return yield* BootService.make({
         baseDir: serviceBaseDir,
         logsDir: path.join(serviceBaseDir, "userdata", "logs"),
@@ -357,7 +382,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   };
 });
 
-it.layer(NodeServices.layer)("boot service install", (it) => {
+it.layer(fixtureServices)("boot service install", (it) => {
   it.effect(
     "fails before installing files or validating a runtime when lingering needs an administrator",
     () =>
@@ -1191,7 +1216,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
       const linkedBaseDir = path.join(home, "t3-link");
-      yield* fs.symlink(baseDir, linkedBaseDir);
+      yield* Effect.promise(() => NodeFSP.symlink(baseDir, linkedBaseDir, "junction"));
       const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
       // The update runs through the link while PATH still names 1.2.3 by its physical path.
       const updated = yield* makeService(
@@ -1263,7 +1288,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const linked = path.join(root, "linked");
       yield* fs.makeDirectory(path.join(project, ".git"), { recursive: true });
       yield* fs.makeDirectory(path.join(project, "packages", "app"), { recursive: true });
-      yield* fs.symlink(project, linked);
+      yield* Effect.promise(() => NodeFSP.symlink(project, linked, "junction"));
       const { service } = yield* makeHarness(
         "darwin",
         [
