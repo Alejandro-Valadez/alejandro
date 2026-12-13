@@ -504,10 +504,11 @@ const make = Effect.gen(function* () {
             if (bytesExceeded) return empty;
             // Removing a shared hardlink leaves its blocks allocated.
             if (stat.type !== "File" || Option.getOrElse(stat.nlink, () => 1n) !== 1n) return empty;
-            const bytes = Option.match(stat.blocks, {
-              onNone: () => Number(stat.size),
-              onSome: (blocks) => Number(blocks * 512n),
-            });
+            // Node reports zero blocks on Windows even for nonempty files.
+            const bytes =
+              isWindows || Option.isNone(stat.blocks)
+                ? Number(stat.size)
+                : Number(stat.blocks.value * 512n);
             return { ...empty, bytes };
           }),
           { concurrency: "unbounded" },
