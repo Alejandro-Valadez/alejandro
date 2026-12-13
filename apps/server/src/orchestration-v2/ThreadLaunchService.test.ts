@@ -503,11 +503,11 @@ it.live(
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const ran = path.join(tmp, "ran");
-    yield* fs.writeFileString(
-      path.join(repo, "create.cjs"),
-      `require("node:fs").appendFileSync(${JSON.stringify(ran)}, "create\\n");
+        yield* fs.writeFileString(
+          path.join(repo, "create.cjs"),
+          `require("node:fs").appendFileSync(${JSON.stringify(ran)}, "create\\n");
 require("node:child_process").execFileSync("git", ["worktree", "add", "-q", "-b", process.env.T3_WORKTREE_BRANCH, process.env.T3_WORKTREE_PROJECT_PATH]);`,
-    );
+        );
 
         yield* fs.writeFileString(
           path.join(repo, "t3.json"),
@@ -530,7 +530,10 @@ require("node:child_process").execFileSync("git", ["worktree", "add", "-q", "-b"
           Layer.provide(layerGit),
           Layer.orDie,
         );
-        const readRan = fs.readFileString(ran).pipe(Effect.map((text) => text.replaceAll("\r\n", "\n")), Effect.orElseSucceed(() => ""));
+        const readRan = fs.readFileString(ran).pipe(
+          Effect.map((text) => text.replaceAll("\r\n", "\n")),
+          Effect.orElseSucceed(() => ""),
+        );
 
         yield* Effect.gen(function* () {
           yield* approveLayoutCommands;
