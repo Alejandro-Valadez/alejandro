@@ -21,6 +21,7 @@ type Props = {
   disabled: boolean;
   reply: { id: string; text: string } | undefined;
   submit: () => boolean;
+  onSetup: () => void;
 };
 
 export function VoiceCall(props: Props) {
@@ -30,10 +31,22 @@ export function VoiceCall(props: Props) {
   return (
     <button
       type="button"
-      disabled={props.disabled || props.busy || props.speech.blocksSubmission}
+      disabled={props.speech.blocksSubmission}
       className="flex items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-accent disabled:opacity-50"
       aria-description={gt`Call sends your speech after a pause and reads replies aloud`}
-      onClick={() => setActive(true)}
+      onClick={() => {
+        if (props.busy || props.disabled) {
+          toastManager.add({
+            type: "info",
+            title: props.busy
+              ? gt`Start a call after the current reply finishes`
+              : gt`Send or clear your draft before calling`,
+          });
+          return;
+        }
+        if (!props.speech.available) return props.onSetup();
+        setActive(true);
+      }}
     >
       <PhoneIcon className="size-3.5" />
       {gt`Call`}

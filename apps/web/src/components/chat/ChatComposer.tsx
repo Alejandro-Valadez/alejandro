@@ -4989,7 +4989,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           key={dictationOwnerKey}
                           owner={dictationOwnerKey}
                           speech={speechInput}
-                          disabled={!speechInput.available || hasMessageToSend || isSendBusy}
+                          disabled={hasMessageToSend || isSendBusy}
+                          onSetup={() => void navigate({ to: "/settings/voice" })}
                           busy={phase === "running" || phase === "connecting"}
                           reply={props.callReply}
                           submit={() =>

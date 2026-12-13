@@ -4221,8 +4221,9 @@ function IdeaButtons({
   const { handleNewThread } = newThreadContext;
   const scratch = useScratchProject();
   const [openingIdea, setOpeningIdea] = useState(false);
-  const openIdea = async () => {
-    const environmentId = scratch.scratchEnvironmentId(primaryEnvironmentId);
+  const machines = useEnvironmentIdentities();
+  const openIdea = async (target?: EnvironmentId) => {
+    const environmentId = target ?? scratch.scratchEnvironmentId(primaryEnvironmentId);
     if (!environmentId) {
       toastManager.add({ type: "error", title: gt`Connect a machine to start Auto` });
       return;
@@ -4233,35 +4234,61 @@ function IdeaButtons({
       if (!project) return;
       const draft = await handleNewThread(scopeProjectRef(environmentId, project.id));
       if (!draft) return;
-      setAutoLaunch(draft.draftId, true);
+      if (target) {
+        useComposerDraftStore.getState().setDraftThreadContext(draft.draftId, {
+          environmentSelection: "manual",
+          loadBalancedEnvironmentId: null,
+        });
+      }
+      setAutoLaunch(draft.draftId, !target);
       if (isMobile) setOpenMobile(false);
     } catch {
-      toastManager.add({ type: "error", title: gt`Could not start Auto` });
+      toastManager.add({ type: "error", title: gt`Could not start a new task` });
     } finally {
       setOpeningIdea(false);
     }
   };
 
   return (
-    <div className="flex gap-1 px-1 pt-1 text-xs">
-      <button
-        type="button"
-        className="flex-1 rounded-md bg-accent py-1.5 font-medium hover:bg-sidebar-row-hover"
-        disabled={openingIdea}
-        onClick={() => void openIdea()}
-      >
-        {openingIdea ? gt`Opening…` : gt`New · Auto`}
-      </button>
-      <button
-        type="button"
-        className="flex-1 rounded-md py-1.5 hover:bg-sidebar-row-hover"
-        onClick={() => {
-          if (newThreadContext.routeDraftId) setAutoLaunch(newThreadContext.routeDraftId, false);
-          openCommandPalette({ open: "new-thread-in" });
-        }}
-      >
-        {gt`Manual`}
-      </button>
+    <div className="grid gap-1 px-1 pt-1 text-xs">
+      <div className="flex gap-1">
+        <button
+          type="button"
+          className="flex-1 rounded-md bg-accent py-1.5 font-medium hover:bg-sidebar-row-hover"
+          disabled={openingIdea}
+          onClick={() => void openIdea()}
+        >
+          {openingIdea ? gt`Opening…` : gt`New · Auto`}
+        </button>
+        <button
+          type="button"
+          className="flex-1 rounded-md py-1.5 hover:bg-sidebar-row-hover"
+          onClick={() => {
+            if (newThreadContext.routeDraftId) setAutoLaunch(newThreadContext.routeDraftId, false);
+            openCommandPalette({ open: "new-thread-in" });
+          }}
+        >
+          {gt`Manual`}
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="px-1 text-muted-foreground">{gt`Run on`}</span>
+        {machines.map((machine) => {
+          const ready = scratch.scratchWorkspaceRootFor(machine.environmentId) !== null;
+          return (
+            <button
+              type="button"
+              key={machine.environmentId}
+              className="min-w-0 flex-1 truncate rounded-md border border-border px-2 py-1 hover:bg-sidebar-row-hover disabled:opacity-50"
+              disabled={openingIdea || !ready}
+              aria-description={gt`Start a new task on this machine`}
+              onClick={() => void openIdea(machine.environmentId)}
+            >
+              {machine.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
