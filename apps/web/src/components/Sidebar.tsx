@@ -1,3 +1,5 @@
+import { useScratchProject } from "../hooks/useScratchProject";
+import { setAutoLaunch } from "./chat/autoLaunch";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -3577,6 +3579,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            {!docsMode && !isSearchingThreads && (
+              <IdeaButtons newThreadContext={newThreadContext} />
+            )}
           </SidebarGroup>
         }
       >
@@ -4202,5 +4207,61 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       </SidebarContent>
       <SidebarChromeFooter />
     </SidebarFolderDrop>
+  );
+}
+
+function IdeaButtons({
+  newThreadContext,
+}: {
+  newThreadContext: ReturnType<typeof useHandleNewThread>;
+}) {
+  const gt = useGT();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const { handleNewThread } = newThreadContext;
+  const scratch = useScratchProject();
+  const [openingIdea, setOpeningIdea] = useState(false);
+  const openIdea = async () => {
+    const environmentId = scratch.scratchEnvironmentId(primaryEnvironmentId);
+    if (!environmentId) {
+      toastManager.add({ type: "error", title: gt`Connect a machine to start Auto` });
+      return;
+    }
+    setOpeningIdea(true);
+    try {
+      const project = await scratch.openScratchProject(environmentId);
+      if (!project) return;
+      const draft = await handleNewThread(scopeProjectRef(environmentId, project.id));
+      if (!draft) return;
+      setAutoLaunch(draft.draftId, true);
+      if (isMobile) setOpenMobile(false);
+    } catch {
+      toastManager.add({ type: "error", title: gt`Could not start Auto` });
+    } finally {
+      setOpeningIdea(false);
+    }
+  };
+
+  return (
+    <div className="flex gap-1 px-1 pt-1 text-xs">
+      <button
+        type="button"
+        className="flex-1 rounded-md bg-accent py-1.5 font-medium hover:bg-sidebar-row-hover"
+        disabled={openingIdea}
+        onClick={() => void openIdea()}
+      >
+        {openingIdea ? gt`Opening…` : gt`New · Auto`}
+      </button>
+      <button
+        type="button"
+        className="flex-1 rounded-md py-1.5 hover:bg-sidebar-row-hover"
+        onClick={() => {
+          if (newThreadContext.routeDraftId) setAutoLaunch(newThreadContext.routeDraftId, false);
+          openCommandPalette({ open: "new-thread-in" });
+        }}
+      >
+        {gt`Manual`}
+      </button>
+    </div>
   );
 }

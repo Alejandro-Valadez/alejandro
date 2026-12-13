@@ -1,3 +1,4 @@
+import { autoLaunchPrompt, useAutoLaunch } from "./autoLaunch";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -466,6 +467,11 @@ export function useComposerSend(input: ComposerSendInput) {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
+    const autoLaunch =
+      activeProjectIsScratch &&
+      isLocalDraftThread &&
+      draftId !== null &&
+      useAutoLaunch.getState().drafts.has(draftId);
     let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;
     if (
       usageLimitsOffered &&
@@ -785,7 +791,8 @@ export function useComposerSend(input: ComposerSendInput) {
       notifyDirectAnnotationAttached();
       return;
     }
-    const multipleModelSelections = sendCtx.multipleModelSelections;
+    // One coordinator makes one routing decision, even with sticky fan-out presets.
+    const multipleModelSelections = autoLaunch ? null : sendCtx.multipleModelSelections;
     const approvalFeedbackTarget = pendingApprovalsRef.current.find(
       (approval) =>
         approval.supportsFeedback && approval.requestId === sendCtx.shownPendingApprovalIds[0],
@@ -1033,8 +1040,10 @@ export function useComposerSend(input: ComposerSendInput) {
       reviewComments: composerReviewCommentsSnapshot,
       threadContexts: composerThreadContextsSnapshot,
       environmentContexts: composerEnvironmentContextsSnapshot,
-      messageText: messageTextForSend,
     } = sendSnapshot;
+    const messageTextForSend = autoLaunch
+      ? autoLaunchPrompt(sendSnapshot.messageText)
+      : sendSnapshot.messageText;
     // Until Git status loads the folder counts as a repository, which would refuse a plain
     // folder's worktree send for want of a base branch, so ask once before deciding.
     let projectIsGitRepo = knownIsGitRepo ?? true;

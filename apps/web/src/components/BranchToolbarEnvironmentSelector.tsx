@@ -91,7 +91,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           kind={activeEnvironment?.machine ?? "server"}
           className="size-3 shrink-0"
         />
-        <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
+        <ComposerContextLabel>
+          {activeEnvironment?.label
+            ? gt`Run on ${{ machine: activeEnvironment.label }}`
+            : gt`Run on`}
+        </ComposerContextLabel>
       </span>
     );
     return (
@@ -128,7 +132,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {autoEnvironmentLabel || activeEnvironment?.label
+              ? gt`Run on ${{ machine: autoEnvironmentLabel ?? activeEnvironment?.label ?? "" }}`
+              : gt`Run on`}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }

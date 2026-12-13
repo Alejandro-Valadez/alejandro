@@ -4263,6 +4263,10 @@ export default function ChatView(props: ChatViewProps) {
                     ) : null}
                     {!composerMounted ? null : (
                       <ChatComposer
+                        autoEligible={activeProjectIsScratch && isLocalDraftThread}
+                        callReply={serverProjection?.messages.findLast(
+                          (message) => message.role === "assistant",
+                        )}
                         docsControlsHost={docsMode ? docsControlsHost : null}
                         onDocsAttachmentInput={embedded ? undefined : setDocsAttachmentInput}
                         canOperateThread={canOperateThread}

@@ -1,3 +1,5 @@
+import { VoiceCall } from "./VoiceCall";
+import { setAutoLaunch, useAutoLaunch } from "./autoLaunch";
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
@@ -456,6 +458,8 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  autoEligible?: boolean;
+  callReply?: { id: string; text: string } | undefined;
   onDocsAttachmentInput?: ((node: HTMLInputElement | null) => void) | undefined;
   docsControlsHost?: HTMLDivElement | null;
   composerDraftTarget: ScopedThreadRef | DraftId;
@@ -2209,6 +2213,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const readComposerSnapshotStable = useStableCallback(readComposerSnapshot);
 
+  const autoLaunch = useAutoLaunch(
+    (state) => props.autoEligible && draftId !== null && state.drafts.has(draftId),
+  );
   const dictationDisabled =
     !canOperateThread ||
     environmentUnavailable !== null ||
@@ -4894,6 +4901,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             </div>
 
+            {autoLaunch && (
+              <div className="flex items-center justify-between gap-2 px-3 pb-2 text-xs text-muted-foreground">
+                {gt`Auto · An agent reviews your idea, chooses a folder, machine and model, then starts a thread.`}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => draftId && setAutoLaunch(draftId, false)}
+                >{gt`Manual`}</button>
+              </div>
+            )}
             <ComposerPromptLengthValidation
               message={providerInputSubmissionError?.message ?? composerSubmissionError}
             />
@@ -4962,6 +4979,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
+                    {activeThreadId &&
+                      !draftId &&
+                      !hiddenThread &&
+                      !dictationDisabled &&
+                      !questionAttachmentTarget &&
+                      !isEditingQueuedMessage && (
+                        <VoiceCall
+                          key={dictationOwnerKey}
+                          owner={dictationOwnerKey}
+                          speech={speechInput}
+                          disabled={!speechInput.available || hasMessageToSend || isSendBusy}
+                          busy={phase === "running" || phase === "connecting"}
+                          reply={props.callReply}
+                          submit={() =>
+                            submitComposerStable(undefined, undefined, undefined, {
+                              afterDictation: true,
+                            })
+                          }
+                        />
+                      )}
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}
