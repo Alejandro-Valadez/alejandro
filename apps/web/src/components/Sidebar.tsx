@@ -4221,7 +4221,9 @@ function IdeaButtons({
   const { handleNewThread } = newThreadContext;
   const scratch = useScratchProject();
   const [openingIdea, setOpeningIdea] = useState(false);
-  const machines = useEnvironmentIdentities();
+  const machines = useEnvironmentIdentities().filter(
+    (machine) => scratch.scratchWorkspaceRootFor(machine.environmentId) !== null,
+  );
   const openIdea = async (target?: EnvironmentId) => {
     const environmentId = target ?? scratch.scratchEnvironmentId(primaryEnvironmentId);
     if (!environmentId) {
@@ -4273,14 +4275,16 @@ function IdeaButtons({
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <span className="px-1 text-muted-foreground">{gt`Run on`}</span>
+        {machines.length === 0 && (
+          <span className="text-muted-foreground">{gt`No machines connected`}</span>
+        )}
         {machines.map((machine) => {
-          const ready = scratch.scratchWorkspaceRootFor(machine.environmentId) !== null;
           return (
             <button
               type="button"
               key={machine.environmentId}
-              className="min-w-0 flex-1 truncate rounded-md border border-border px-2 py-1 hover:bg-sidebar-row-hover disabled:opacity-50"
-              disabled={openingIdea || !ready}
+              className="min-w-0 flex-auto truncate rounded-md border border-border px-2 py-1 hover:bg-sidebar-row-hover disabled:opacity-50"
+              disabled={openingIdea}
               aria-description={gt`Start a new task on this machine`}
               onClick={() => void openIdea(machine.environmentId)}
             >
