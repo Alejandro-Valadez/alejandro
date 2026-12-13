@@ -1014,8 +1014,8 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
       setPolicy("tracked-changes");
       yield* fs.writeFileString(`${checkout}/notes.txt`, "untracked\n");
       yield* command(api.path, ["worktree", "lock", checkout]);
-      const locked = yield* service.runNow;
-      expect(locked.entries.find((entry) => entry.path === checkout)).toMatchObject({
+      const lockedReport = yield* service.runNow;
+      expect(lockedReport.entries.find((entry) => entry.path === checkout)).toMatchObject({
         outcome: "kept",
         reason: expect.stringContaining("locked working tree"),
       });
