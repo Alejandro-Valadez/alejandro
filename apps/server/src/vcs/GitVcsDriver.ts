@@ -2581,6 +2581,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         allowNonZeroExit: true,
         onSpawn,
       });
+      const workspaceIsEmpty = fileSystem.readDirectory(input.cwd).pipe(
+        Effect.map((entries) => entries.length === 0),
+        Effect.orElseSucceed(() => false),
+      );
       let cleaned = yield* clean;
       // Removing a new .gitignore exposes the files it hid; clean again until nothing is left.
       for (
@@ -2599,7 +2603,11 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           args: [...longPaths, "clean", "-dn", "--", ...scope],
           env: { LC_ALL: "C" },
         });
-        if (/^Would remove /m.test(remaining.stdout)) {
+        // Git for Windows can offer to remove the empty './' we just recreated.
+        if (
+          /^Would remove /m.test(remaining.stdout) &&
+          !(hostPlatform === "win32" && (yield* workspaceIsEmpty))
+        ) {
           yield* resetIndex;
           return yield* new VcsProcessExitError({
             operation,
@@ -2615,10 +2623,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         const emptiedWorkspace =
           cleaned.exitCode === 1 &&
           /^warning: failed to remove \.\/: [^\n]+$/.test(cleaned.stderr.trim()) &&
-          (yield* fileSystem.readDirectory(input.cwd).pipe(
-            Effect.map((entries) => entries.length === 0),
-            Effect.orElseSucceed(() => false),
-          ));
+          (yield* workspaceIsEmpty);
         if (!emptiedWorkspace) {
           yield* resetIndex;
           return yield* new VcsProcessExitError({

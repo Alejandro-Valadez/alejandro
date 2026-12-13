@@ -181,8 +181,9 @@ it.effect("runs background Git in its own lane so user commands never queue behi
       concurrency: "unbounded",
     }).pipe(Effect.forkChild);
 
+    const started = yield* Queue.takeN(starts, 6);
     yield* TestClock.adjust("2 seconds");
-    const started = yield* Queue.takeAll(starts);
+    assert.deepStrictEqual([...(yield* Queue.takeAll(starts))], []);
     assert.deepStrictEqual([...started].toSorted(), [
       "background",
       "background",
@@ -1071,7 +1072,7 @@ describe("pullCurrentBranch", () => {
             const handle = yield* delegate.spawn(command);
             if (!ChildProcess.isStandardCommand(command) || !command.args.includes("fetch"))
               return handle;
-            const commandCwd = String(command.options.cwd);
+            const commandCwd = NodeFS.realpathSync.native(String(command.options.cwd));
             if (commandCwd === targetPath) targetFetches++;
             if (blockers.includes(commandCwd)) {
               running++;
@@ -1103,9 +1104,9 @@ describe("pullCurrentBranch", () => {
           },
         });
         yield* Effect.gen(function* () {
-          for (const blocker of blockers) {
-            yield* driver.statusDetailsRemote(blocker).pipe(Effect.forkChild);
-          }
+          const active = yield* Effect.forEach(blockers, (blocker) =>
+            driver.statusDetailsRemote(blocker).pipe(Effect.forkChild),
+          );
           yield* Deferred.await(blockersStarted);
           const status = yield* driver
             .statusDetailsRemote(cwd)
@@ -1118,6 +1119,8 @@ describe("pullCurrentBranch", () => {
           assert.isTrue(waiterSucceeded);
           assert.equal(refreshed.behindCount, 0);
           assert.equal(targetFetches, 0);
+          yield* Deferred.succeed(release, undefined);
+          yield* Effect.forEach(active, (fiber) => Fiber.join(fiber));
         }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)));
       }),
     ).pipe(Effect.provide(layerTest)),
@@ -2493,6 +2496,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           yield* initRepoWithCommit(cwd);
           yield* git(cwd, ["remote", "add", "origin", "git@example.invalid:owner/repo.git"]);
           const fakeSsh = pathService.join(parent, "fake-ssh");
+          const sshCommand = `sh '${fakeSsh.split(NodePath.sep).join("/").replaceAll("'", `'\\''`)}'`;
           yield* writeTextFile(
             parent,
             "fake-ssh",
@@ -2505,7 +2509,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
               operation: "GitVcsDriver.test.sshRefusal",
               cwd,
               args: ["fetch", "origin"],
-              env: { LC_ALL: "C", GIT_SSH_COMMAND: fakeSsh },
+              env: { LC_ALL: "C", GIT_SSH_COMMAND: sshCommand },
             })
             .pipe(Effect.flip);
 
@@ -5867,8 +5871,9 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
     it.effect("commits selected files from a nested project directory", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        // A root basename ending in whitespace catches a root lookup that trims Git's output.
-        const cwd = path.join(yield* makeTmpDir(), "repo ");
+        // Win32 strips trailing ASCII spaces. A nonbreaking space still catches trim().
+        const basename = (yield* HostProcess.Platform) === "win32" ? "repo\u00a0" : "repo ";
+        const cwd = path.join(yield* makeTmpDir(), basename);
         yield* (yield* FileSystem.FileSystem).makeDirectory(cwd);
         yield* initRepoWithCommit(cwd);
         yield* writeTextFile(cwd, "nested/tracked.txt", "one\n");
@@ -6985,6 +6990,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             newRefName: "t3/cancel",
           };
           const worktrees = git(cwd, ["worktree", "list", "--porcelain"]);
+          const listedPath = worktreePath.split(NodePath.sep).join("/");
 
           const cancelled = yield* driver
             .createWorktree(input, {
@@ -6997,11 +7003,11 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             .pipe(Effect.forkChild);
           yield* Deferred.await(hookStarted);
           yield* Effect.promise(() => connected.promise);
-          assert.include(yield* worktrees, worktreePath);
+          assert.include(yield* worktrees, listedPath);
           yield* Fiber.interrupt(cancelled);
 
           assert.equal(claims, 0);
-          assert.notInclude(yield* worktrees, worktreePath);
+          assert.notInclude(yield* worktrees, listedPath);
           assert.equal(yield* git(cwd, ["branch", "--list", "t3/cancel"]), "");
           assert.isFalse(yield* fs.exists(worktreePath));
 
@@ -7015,7 +7021,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
             .pipe(Effect.forkChild);
           yield* Deferred.await(claimed);
           yield* Fiber.interrupt(retry);
-          assert.include(yield* worktrees, worktreePath);
+          assert.include(yield* worktrees, listedPath);
           assert.notInclude(yield* worktrees, "locked");
           assert.equal(yield* git(worktreePath, ["branch", "--show-current"]), "t3/cancel");
         }),
@@ -8016,7 +8022,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* driver.removeWorktree({ cwd: worktreePath, path: worktreePath, force: true });
 
         assert.isFalse(NodeFS.existsSync(worktreePath));
-        assert.notInclude(yield* git(cwd, ["worktree", "list", "--porcelain"]), worktreePath);
+        assert.notInclude(
+          yield* git(cwd, ["worktree", "list", "--porcelain"]),
+          worktreePath.split(NodePath.sep).join("/"),
+        );
       }),
     );
 
@@ -8042,7 +8051,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
         assert.isTrue(Result.isFailure(result));
         assert.isTrue(NodeFS.existsSync(pathService.join(worktreePath, ".git")));
-        assert.include(yield* git(cwd, ["worktree", "list", "--porcelain"]), worktreePath);
+        assert.include(
+          yield* git(cwd, ["worktree", "list", "--porcelain"]),
+          worktreePath.split(NodePath.sep).join("/"),
+        );
       }),
     );
 

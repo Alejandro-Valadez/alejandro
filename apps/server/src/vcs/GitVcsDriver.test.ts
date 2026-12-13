@@ -203,6 +203,8 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
       const originalCheckpoint = (yield* git(["rev-parse", checkpointRef])).stdout;
       const originalIndex = yield* fs.readFile(path.join(cwd, ".git/index"));
       const originalHead = (yield* git(["rev-parse", "HEAD"])).stdout;
+      // Automatic line-ending conversion can force even large files through loose-object staging.
+      yield* git(["config", "core.autocrlf", "false"]);
       yield* git(["config", "core.bigFileThreshold", "1m"]);
       const crypto = yield* SecureRandom.SecureRandom;
       const payload = yield* crypto.randomBytes(2 * 1024 * 1024);
@@ -245,7 +247,10 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
       );
       yield* git(["config", "filter.barrier.clean", `"${process.execPath}" "${filter}"`]);
       yield* git(["config", "filter.barrier.required", "true"]);
-      yield* fs.writeFileString(path.join(cwd, ".gitattributes"), "z-gate filter=barrier\n");
+      yield* fs.writeFileString(
+        path.join(cwd, ".gitattributes"),
+        "a-media.bin binary\nz-gate filter=barrier\n",
+      );
       yield* fs.writeFileString(path.join(cwd, "z-gate"), "gate\n");
       const sharedPack = path.join(cwd, ".git/objects/pack/tmp_pack_other_operation");
       yield* fs.writeFileString(sharedPack, "owned by another Git operation");
