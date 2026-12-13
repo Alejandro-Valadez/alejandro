@@ -1,6 +1,7 @@
 import {
   CommandId,
   type EnvironmentId,
+  GitRefName,
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
@@ -449,17 +450,57 @@ const launchesThread = McpToolAccess.startsThreads(
               "Borrowed work requires clean project folders at the same commit on both machines.",
           });
       }
-      const workspaceStrategy = Option.isSome(lending)
-        ? { type: "root" as const }
-        : project !== undefined && input.workspaceStrategy?.type === "existing_worktree"
-          ? {
-              ...input.workspaceStrategy,
-              worktreePath: yield* projectWorktreePath(
-                project.workspaceRoot,
-                input.workspaceStrategy.worktreePath,
-              ),
-            }
-          : input.workspaceStrategy;
+      let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
+      if (Option.isSome(lending)) {
+        workspaceStrategy = { type: "root" };
+      } else if (project !== undefined && input.workspaceStrategy?.type === "existing_worktree") {
+        workspaceStrategy = {
+          ...input.workspaceStrategy,
+          worktreePath: yield* projectWorktreePath(
+            project.workspaceRoot,
+            input.workspaceStrategy.worktreePath,
+          ),
+        };
+      } else if (input.workspaceStrategy?.type === "worktree") {
+        if (input.workspaceStrategy.baseRef !== undefined) {
+          workspaceStrategy = {
+            ...input.workspaceStrategy,
+            baseRef: input.workspaceStrategy.baseRef,
+          };
+        } else if (replaying) {
+          workspaceStrategy = {
+            ...input.workspaceStrategy,
+            baseRef: GitRefName.make("HEAD"),
+          };
+        } else if (project !== undefined) {
+          const git = yield* GitVcsDriver.GitVcsDriver;
+          const remoteDefault = yield* git.resolvePrimaryRemoteName(project.workspaceRoot).pipe(
+            Effect.flatMap((remoteName) =>
+              git
+                .resolveDefaultBranchName(project.workspaceRoot, remoteName)
+                .pipe(
+                  Effect.map((branch) =>
+                    branch === null ? null : GitRefName.make(`${remoteName}/${branch}`),
+                  ),
+                ),
+            ),
+            Effect.orElseSucceed(() => null),
+          );
+          let baseRef: typeof GitRefName.Type;
+          if (remoteDefault !== null) {
+            baseRef = remoteDefault;
+          } else {
+            const fallback = yield* defaultWorktreeStrategy(project.workspaceRoot);
+            baseRef = fallback?.type === "worktree" ? fallback.baseRef : GitRefName.make("HEAD");
+          }
+          workspaceStrategy = {
+            ...input.workspaceStrategy,
+            baseRef,
+          };
+        }
+      } else {
+        workspaceStrategy = input.workspaceStrategy;
+      }
       let validatedModelSelection = input.modelSelection;
       if (!replaying && input.modelSelection !== undefined) {
         const requestedSelection = input.modelSelection;

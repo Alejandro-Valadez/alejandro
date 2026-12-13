@@ -256,9 +256,10 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
         "a-media.bin binary\nz-gate filter=barrier\n",
       );
       yield* fs.writeFileString(path.join(cwd, "z-gate"), "gate\n");
-      const sharedPack = path.join(cwd, ".git/objects/pack/tmp_pack_other_operation");
+      const sharedObjects = path.join(cwd, ".git/objects");
+      const sharedPack = path.join(sharedObjects, "pack/tmp_pack_other_operation");
       yield* fs.writeFileString(sharedPack, "owned by another Git operation");
-      let objectDirectory = path.join(cwd, ".git/objects");
+      let objectDirectory = sharedObjects;
       const captureDriver = yield* GitVcsDriver.makeVcsDriverShape().pipe(
         Effect.provideService(VcsProcess.VcsProcess, {
           run: (input) => {
@@ -282,19 +283,14 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
           ),
         ),
       );
-      // With core.fsyncMethod=batch Git stages the pack in a nested temporary store.
-      const bulkStore = (yield* fs.readDirectory(objectDirectory)).find((name) =>
-        name.startsWith("tmp_objdir-bulk-fsync-"),
-      );
-      const packDirectory = path.join(objectDirectory, bulkStore ?? "", "pack");
-      const packs = (yield* fs.readDirectory(packDirectory)).filter(
-        (name) => name.startsWith("tmp_pack_") && name !== "tmp_pack_other_operation",
+      assert.notStrictEqual(objectDirectory, sharedObjects);
+      // With batch fsync, Git writes the pack in a temporary object directory inside ours.
+      const packs = (yield* fs.readDirectory(objectDirectory, { recursive: true })).filter((name) =>
+        path.basename(name).startsWith("tmp_pack_"),
       );
       assert.strictEqual(packs.length, 1);
-      assert.isAbove(
-        Number((yield* fs.stat(path.join(packDirectory, packs[0]!))).size),
-        1024 * 1024,
-      );
+      const pendingPack = path.join(objectDirectory, packs[0]!);
+      assert.isAbove(Number((yield* fs.stat(pendingPack)).size), 1024 * 1024);
       // An overlapping capture publishes the same large blob while the first
       // still owns an unfinished pack. Its objects/ref must survive either exit.
       const concurrentRef = CheckpointRef.make("refs/t3/checkpoints/concurrent");
@@ -336,7 +332,7 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
         sharedPackBytes,
       );
       assert.strictEqual((yield* git(["rev-parse", concurrentRef])).stdout, concurrentOid);
-      assert.isFalse(yield* fs.exists(path.join(packDirectory, packs[0]!)));
+      assert.isFalse(yield* fs.exists(pendingPack));
       assert.isFalse(yield* fs.exists(objectDirectory));
       assert.strictEqual(yield* fs.readFileString(sharedPack), "owned by another Git operation");
       if (stop !== "success")
@@ -1606,6 +1602,8 @@ it.effect("restores empty checkpoints without changing paths outside the workspa
       yield* runGit(root, ["config", "user.email", "test@test.com"]);
       yield* runGit(root, ["config", "user.name", "Test"]);
       if (nested) {
+        // Exercise the post-restore case check even on case-sensitive CI volumes.
+        yield* runGit(root, ["config", "core.ignoreCase", "true"]);
         yield* fileSystem.writeFileString(path.join(root, "outside.txt"), "original\n");
         yield* runGit(root, ["add", "."]);
       }
