@@ -1,4 +1,7 @@
-import * as NodeChildProcess from "node:child_process";
+import * as NodeSqlite from "node:sqlite";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows requires an explicit directory link type.
+import * as NodeFSP from "node:fs/promises";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- join native fixture paths in synchronous callbacks.
 import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -692,8 +695,13 @@ const annexWorktree = Effect.fnUntraced(function* (
   worktree: string,
 ) {
   const adminDir = (yield* fixture.command(worktree, ["rev-parse", "--absolute-git-dir"])).stdout;
+  // Git for Windows resolves "../.." against the junction's parent, not its target.
+  if (yield* HostProcess.isWindows) {
+    const common = NodePath.resolve(adminDir.trim(), "../..");
+    yield* fixture.fs.writeFileString(NodePath.join(adminDir.trim(), "commondir"), common + "\n");
+  }
   yield* fixture.fs.remove(`${worktree}/.git`);
-  yield* fixture.fs.symlink(adminDir.trim(), `${worktree}/.git`);
+  yield* Effect.promise(() => NodeFSP.symlink(adminDir.trim(), `${worktree}/.git`, "junction"));
 });
 
 const runCleanupTest = <A, E>(
@@ -1012,26 +1020,21 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
       ])).stdout.trim();
       const stuck = NodePath.join(adminDir, "scratch");
       yield* fs.makeDirectory(stuck);
-      yield* fs.writeFileString(`${stuck}/f`, "x\n");
-      // Windows chmod cannot prevent deletion. Deny delete on the fixture and its child.
-      const windows = yield* HostProcess.isWindows;
-      const setBlocked = (blocked: boolean) =>
-        windows
-          ? Effect.try(() =>
-              NodeChildProcess.execFileSync("icacls.exe", [
-                stuck,
-                ...(blocked ? ["/deny", "*S-1-1-0:(DE,DC)"] : ["/remove:d", "*S-1-1-0"]),
-                "/T",
-              ]),
-            ).pipe(Effect.asVoid)
-          : fs.chmod(stuck, blocked ? 0o555 : 0o755);
-      yield* Effect.addFinalizer(() =>
-        fs.exists(stuck).pipe(
-          Effect.flatMap((exists) => (exists ? setBlocked(false) : Effect.void)),
-          Effect.ignore,
-        ),
-      );
-      yield* setBlocked(true);
+      // A live SQLite handle prevents deletion on Windows, where chmod cannot.
+      const locked = (yield* HostProcess.isWindows)
+        ? yield* Effect.acquireRelease(
+            Effect.sync(() => new NodeSqlite.DatabaseSync(NodePath.join(stuck, "locked.db"))),
+            (db) =>
+              Effect.sync(() => {
+                if (db.isOpen) db.close();
+              }),
+          )
+        : undefined;
+      if (!locked) {
+        yield* fs.writeFileString(`${stuck}/f`, "x\n");
+        yield* Effect.addFinalizer(() => fs.chmod(stuck, 0o755).pipe(Effect.ignore));
+        yield* fs.chmod(stuck, 0o555);
+      }
       const second = yield* service.runNow;
 
       expect(second.entries.filter((entry) => entry.path?.startsWith(root))).toEqual(
@@ -1048,7 +1051,8 @@ it.live("removes a task folder's clean worktrees and keeps the one with uncommit
         ].map((entry) => expect.objectContaining(entry)),
       );
       expect(yield* fs.exists(root)).toBe(false);
-      yield* setBlocked(false);
+      if (locked) locked.close();
+      else yield* fs.chmod(stuck, 0o755);
       expect((yield* service.runNow).entries).toEqual([
         expect.objectContaining({ path: apiCheckout, outcome: "removed" }),
       ]);

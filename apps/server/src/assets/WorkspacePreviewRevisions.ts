@@ -51,7 +51,7 @@ const make = Effect.gen(function* () {
   let versions = 0;
 
   const documentKey = (document: PreviewDocument) =>
-    JSON.stringify([document.workspaceRoot, document.entryRelativePath]);
+    JSON.stringify([document.workspaceRoot, path.normalize(document.entryRelativePath)]);
 
   const record = (state: DocumentState, relativePath: string, revision: string | null) => {
     if (!state.files.has(relativePath)) {

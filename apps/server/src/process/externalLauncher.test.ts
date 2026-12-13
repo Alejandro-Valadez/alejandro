@@ -1,3 +1,4 @@
+import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -783,7 +784,7 @@ it.effect.each([
       Effect.provide(
         layerTest({
           platform: "win32",
-          env: { PATH: binDir, PATHEXT: ".COM;.EXE;.BAT;.CMD", SYSTEMROOT: "C:\\Windows" },
+          env: { PATH: binDir, PATHEXT: ".COM;.EXE;.BAT;.CMD", SYSTEMROOT: "C:\\T3FixtureWindows" },
           existingPaths: ["C:/Users/t3/my project/a,b.ts"],
           onSpawn: (command) => spawned.push(command),
           revealInDesktopApp: (path) => {
@@ -808,7 +809,9 @@ it.effect.each([
 
     assert.deepEqual(
       spawned.map((command) => command.command),
-      Array("lookups" in testCase ? testCase.lookups : 3).fill("C:\\Windows\\System32\\reg.exe"),
+      Array("lookups" in testCase ? testCase.lookups : 3).fill(
+        "C:\\T3FixtureWindows\\System32\\reg.exe",
+      ),
     );
     assert.deepEqual(
       desktopReveals,
@@ -819,21 +822,21 @@ it.effect.each([
     assert.deepEqual(
       verbatim,
       testCase.reveal === "explorer"
-        ? [["C:\\Windows\\explorer.exe", ['/select,"C:\\Users\\t3\\my project\\a,b.ts"']]]
+        ? [["C:\\T3FixtureWindows\\explorer.exe", ['/select,"C:\\Users\\t3\\my project\\a,b.ts"']]]
         : [],
     );
     assert.deepEqual(folderOpens, "opener" in testCase ? ["C:\\Users\\t3\\my project"] : []);
     if (testCase.reveal !== "powershell") {
       assert.isTrue(Exit.isSuccess(exit));
     } else {
-      // The PowerShell launch is reached; this host has no powershell.exe to run it.
+      // The isolated system root contains no PowerShell executable.
       assert.isTrue(Exit.isFailure(exit));
       if (Exit.isFailure(exit)) {
         const error = Cause.squash(exit.cause);
         assert.instanceOf(error, ExternalLauncher.ExternalLauncherCommandNotFoundError);
         assert.equal(
           (error as ExternalLauncher.ExternalLauncherCommandNotFoundError).command,
-          "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "C:\\T3FixtureWindows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         );
       }
     }
@@ -968,8 +971,10 @@ it.effect.each([
   ({ editor, installPath }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-editor-versioned-" });
+      const path = yield* Path.Path.pipe(Effect.provide(NodePath.layerPosix));
+      const home = (yield* fs.makeTempDirectoryScoped({
+        prefix: "t3-editor-versioned-",
+      })).replaceAll("\\", "/");
       const executable = path.join(home, installPath);
       yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
       yield* fs.writeFileString(executable, "#!/bin/sh\n");
@@ -988,6 +993,7 @@ it.effect.each([
         Effect.provide(
           layerTest({
             platform: "darwin",
+            path,
             env: { HOME: home, PATH: path.join(home, "empty") },
             onSpawn: (command) => {
               spawned = command;

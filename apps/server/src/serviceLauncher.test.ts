@@ -47,10 +47,6 @@ const spawnHook = vi.hoisted(() => ({
   current: undefined as ((child: NodeChildProcess.ChildProcess) => void) | undefined,
 }));
 
-// Windows without Developer Mode denies file symlinks. Keep the link text on disk so
-// overwriting the link during restore is still observable, even when the target is missing.
-const fileLinks = vi.hoisted(() => new Map<string, string>());
-
 const failRm = vi.hoisted(() => ({ path: undefined as string | undefined }));
 
 const slowRm = vi.hoisted(() => ({
@@ -70,13 +66,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       ? Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES" }))
       : actual.rm(path, options);
   };
-  return {
-    ...actual,
-    rm,
-    realpath: (file: string) => actual.realpath(fileLinks.get(file) ?? file),
-    readlink: (file: string) =>
-      fileLinks.has(file) ? actual.readFile(file, "utf8") : actual.readlink(file),
-  };
+  return { ...actual, rm };
 });
 
 vi.mock("node:child_process", async (importOriginal) => {
@@ -1169,7 +1159,9 @@ if (context.update?.status === "pending") {
         const databaseFile =
           kind === "file" ? databasePath : path.join(root, "data", "original.sqlite");
         const linkTarget =
-          kind === "dangling symlink" ? path.join("..", "original.sqlite") : databaseFile;
+          kind === "dangling symlink"
+            ? path.join("..", path.sep === "\\" ? "data" : "", "original.sqlite")
+            : databaseFile;
         const original = "database before migration";
         yield* fs.makeDirectory(path.dirname(databaseFile), { recursive: true });
         if (kind === "dangling symlink") {
@@ -1182,33 +1174,18 @@ if (context.update?.status === "pending") {
         }
         yield* fs.writeFileString(databaseFile, original);
         if (kind !== "file") {
-          const linked = yield* Effect.promise(async () => {
-            try {
-              await NodeFSP.symlink(linkTarget, databasePath);
-              return true;
-            } catch (cause) {
-              if (path.sep !== "\\" || (cause as NodeJS.ErrnoException).code !== "EPERM") throw cause;
-              return false;
-            }
-          });
-          if (!linked) {
-            yield* fs.writeFileString(databasePath, linkTarget);
-            yield* Effect.acquireRelease(
-              Effect.sync(() => fileLinks.set(databasePath, databaseFile)),
-              () => Effect.sync(() => fileLinks.delete(databasePath)),
-            );
-          }
+          yield* Effect.promise(() => NodeFSP.symlink(linkTarget, databasePath));
         }
         const encodedDatabasePath = JSON.stringify(databasePath);
         const childSource = `
 import { realpathSync, unlinkSync, writeFileSync } from "node:fs";
 const context = JSON.parse(process.env.T3_SERVICE_LAUNCHER_CONTEXT);
 if (context.update?.status === "pending") {
-  const target = ${fileLinks.has(databasePath) ? JSON.stringify(databaseFile) : "context.update.dbPath"};
+  const target = context.update.dbPath;
   writeFileSync(target, "database after migration");
   writeFileSync(context.update.dbPath + "-wal", "trial wal");
   writeFileSync(context.update.dbPath + "-shm", "trial shm");
-  ${kind === "dangling symlink" ? "unlinkSync(realpathSync(target));" : ""}
+  ${kind === "dangling symlink" ? "unlinkSync(realpathSync.native(target));" : ""}
   process.exit(1);
 } else if (context.update === undefined) {
   process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: ${encodedDatabasePath} });
@@ -1248,9 +1225,7 @@ if (context.update?.status === "pending") {
         assert.equal(state.update?.status, "rolled-back");
         assert.equal(yield* fs.readFileString(databaseFile), original);
         if (kind !== "file") {
-          const target = yield* (fileLinks.has(databasePath)
-            ? fs.readFileString(databasePath)
-            : fs.readLink(databasePath));
+          const target = yield* fs.readLink(databasePath);
           assert.equal(target, linkTarget);
         }
         assert.isFalse(yield* fs.exists(path.join(root, "original.sqlite")));
@@ -1279,7 +1254,9 @@ if (context.update?.status === "pending") {
         if (path.sep === "\\") {
           const data = path.join(root, "data");
           yield* fs.makeDirectory(data);
-          yield* Effect.promise(() => NodeFSP.symlink(data, path.dirname(databasePath), "junction"));
+          yield* Effect.promise(() =>
+            NodeFSP.symlink(data, path.dirname(databasePath), "junction"),
+          );
         } else {
           yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
           yield* fs.symlink("actual.sqlite", databasePath);

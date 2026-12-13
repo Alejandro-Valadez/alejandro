@@ -183,7 +183,7 @@ it.effect("runs background Git in its own lane so user commands never queue behi
 
     const started = yield* Queue.takeN(starts, 6);
     yield* TestClock.adjust("2 seconds");
-    assert.deepStrictEqual([...(yield* Queue.takeAll(starts))], []);
+    assert.equal(yield* Queue.size(starts), 0);
     assert.deepStrictEqual([...started].toSorted(), [
       "background",
       "background",
@@ -6947,9 +6947,14 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           const hookPath = path.join(repo, ".git/hooks/post-checkout");
           const connected = Promise.withResolvers<void>();
           const sockets = new Set<NodeNet.Socket>();
+          let cancelling = false;
           const server = yield* Effect.acquireRelease(
             Effect.sync(() =>
               NodeNet.createServer((socket) => {
+                // Killing the hook on Windows resets its loopback connection.
+                socket.on("error", (error: NodeJS.ErrnoException) => {
+                  if (!cancelling || error.code !== "ECONNRESET") throw error;
+                });
                 sockets.add(socket);
                 connected.resolve();
               }),
@@ -7004,6 +7009,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           yield* Deferred.await(hookStarted);
           yield* Effect.promise(() => connected.promise);
           assert.include(yield* worktrees, listedPath);
+          cancelling = true;
           yield* Fiber.interrupt(cancelled);
 
           assert.equal(claims, 0);

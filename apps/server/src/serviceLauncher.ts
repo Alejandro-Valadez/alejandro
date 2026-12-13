@@ -670,7 +670,12 @@ async function restoreTarget(path: string): Promise<string> {
       throw cause;
     });
     if (link === undefined) return current;
-    // Do not normalize .. before following directory symlinks; match filesystem resolution.
+    // Windows resolves relative link targets against the path used to reach the link.
+    // POSIX follows directory symlinks before interpreting "..".
+    if (NodePath.sep === "\\" && !NodePath.isAbsolute(link)) {
+      current = NodePath.resolve(NodePath.dirname(current), link);
+      continue;
+    }
     current = NodePath.isAbsolute(link)
       ? link
       : `${await NodeFSP.realpath(NodePath.dirname(current))}${NodePath.sep}${link}`;
