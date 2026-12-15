@@ -1,6 +1,4 @@
-import { msg } from "gt-react";
-
-import { m } from "./i18n/messages";
+import { type M, msg } from "gt-react";
 
 /** Docs mode reskins the app as a document editor. Theme code reads the flag to force light. */
 let active = false;
@@ -35,7 +33,7 @@ export function setDocsModeActive(next: boolean): boolean {
   return true;
 }
 
-export function docsModeWindowTitle(threadTitle: string | null): string {
+export function docsModeWindowTitle(threadTitle: string | null, m: M): string {
   const title = threadTitle?.trim() || m(msg("Untitled document"));
   return m(msg`${{ title }} - Docs`);
 }

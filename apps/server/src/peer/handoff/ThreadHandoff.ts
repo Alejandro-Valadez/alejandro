@@ -583,6 +583,16 @@ const make = Effect.gen(function* () {
       messages.push(imported);
       carried.push(message.attachments);
     }
+    // Keep the last exchange after the subagent reports, moving attachments with their messages.
+    if (reports.length > 0) {
+      const chunks = messages.splice(0, reports.length);
+      const files = carried.splice(0, reports.length);
+      const user = messages.findIndex((message) => message.role === "user");
+      const assistant = messages.findIndex((message) => message.role === "assistant");
+      const index = Math.max(user, assistant) + 1;
+      messages.splice(index, 0, ...chunks);
+      carried.splice(index, 0, ...files);
+    }
     // Only messages that made the cut upload their files.
     return yield* Effect.forEach(
       messages,
@@ -1448,18 +1458,11 @@ const make = Effect.gen(function* () {
   const start_: ThreadHandoff["Service"]["start_"] = () =>
     forkParked(
       Effect.gen(function* () {
-        const snapshot = yield* projections.getShellSnapshot().pipe(Effect.option);
+        const snapshot = yield* projections.getPendingHandoffSnapshot().pipe(Effect.option);
         // Moves a restart cut short, or that were waiting for a turn that ended meanwhile.
         yield* Effect.forEach(
-          Option.match(snapshot, {
-            onNone: () => [],
-            onSome: (shells) =>
-              shells.threads.filter(
-                (shell) =>
-                  shell.handoff?.state === "pending" || shell.handoff?.state === "departing",
-              ),
-          }),
-          (shell) => settle(shell.id).pipe(Effect.forkIn(handoffs)),
+          Option.getOrUndefined(snapshot)?.threadIds ?? [],
+          (threadId) => settle(threadId).pipe(Effect.forkIn(handoffs)),
           { discard: true },
         );
         // Turns that ended from the snapshot on, during that sweep included, still settle.
