@@ -1,4 +1,3 @@
-import { VoiceCall } from "./VoiceCall";
 import { setAutoLaunch, useAutoLaunch } from "./autoLaunch";
 import { copySnapshot } from "./copySnapshot";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -5024,27 +5023,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
-                    {activeThreadId &&
-                      !draftId &&
-                      !hiddenThread &&
-                      !dictationDisabled &&
-                      !questionAttachmentTarget &&
-                      !isEditingQueuedMessage && (
-                        <VoiceCall
-                          key={dictationOwnerKey}
-                          owner={dictationOwnerKey}
-                          speech={speechInput}
-                          disabled={hasMessageToSend || isSendBusy}
-                          onSetup={() => void navigate({ to: "/settings/voice" })}
-                          busy={phase === "running" || phase === "connecting"}
-                          reply={props.callReply}
-                          submit={() =>
-                            submitComposerStable(undefined, undefined, undefined, {
-                              afterDictation: true,
-                            })
-                          }
-                        />
-                      )}
                     {speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}
