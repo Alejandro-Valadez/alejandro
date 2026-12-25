@@ -1,0 +1,75 @@
+name: Alejandro macOS build
+
+# Unsigned Apple Silicon build of the Alejandro fork. Needs no secrets.
+on:
+  push:
+    branches: ["alejandro/mac-build"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alejandro-macos
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      T3CODE_DESKTOP_VERSION: 0.1.16-nightly.20261212.6106.alejandro.3
+      VITE_RELEASE_CHANNEL: nightly
+      T3CODE_TELEMETRY_CHANNEL: dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+
+      - name: Align package versions
+        run: node scripts/update-release-package-versions.ts "$T3CODE_DESKTOP_VERSION"
+
+      # Without GITHUB_REPOSITORY the app gets no update feed. The fork has no
+      # releases, and macOS refuses in-place updates of unsigned apps anyway.
+      - name: Build DMG
+        run: env -u GITHUB_REPOSITORY vp run dist:desktop:dmg:arm64
+
+      - name: Upload app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alejandro-macos-arm64
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Check signature and launch
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$(ls release/*.dmg)"
+          trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+          app=$(ls -d "$mount"/*.app)
+          echo "App: $app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/launch" --executable "$app/Contents/MacOS/$executable"
+
+      - name: Upload launch output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-check
+          path: ${{ runner.temp }}/launch
+          if-no-files-found: ignore
