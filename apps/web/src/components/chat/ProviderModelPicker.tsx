@@ -19,6 +19,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useGraphiteLook } from "../../looks/looks";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
@@ -93,7 +94,11 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
 }
 
 /** What a docked effort column needs from its picker: the model it serves. */
-export const DockedPickerContext = createContext<{ modelLabel: string }>({ modelLabel: "" });
+export const DockedPickerContext = createContext<{
+  modelLabel: string;
+  /** Set while Graphite shows only the effort slider: opens the full model list. */
+  expand?: (() => void) | undefined;
+}>({ modelLabel: "" });
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   environmentId: EnvironmentId | null;
@@ -165,6 +170,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
   const docked = props.effortColumn !== undefined;
+  const graphite = useGraphiteLook();
+  const [showCatalog, setShowCatalog] = useState(false);
+  const compact =
+    graphite && docked && !showCatalog && !isCoarsePointer && props.selectedModels === undefined;
+  const expand = () => {
+    setShowCatalog(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus({ preventScroll: true }));
+  };
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -374,6 +387,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         setIsMenuOpen(open);
       }}
       onOpenChangeComplete={(open) => {
+        if (!open) setShowCatalog(false);
         const target = takeOpenTarget(triggerRef.current);
         if (open && docked && target) openTarget(target);
       }}
@@ -492,24 +506,35 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
-        align={props.popupAlign ?? "start"}
+        initialFocus={isCoarsePointer || compact ? popupRef : searchInputRef}
+        align={compact ? "end" : (props.popupAlign ?? "start")}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
         {...(docked
-          ? { side: "top" as const, collisionAvoidance: { side: "shift", align: "shift" } as const }
+          ? {
+              side: compact ? ("bottom" as const) : ("top" as const),
+              collisionAvoidance: {
+                side: compact ? ("flip" as const) : ("shift" as const),
+                align: "shift" as const,
+              },
+            }
           : {})}
         className="before:hidden"
         padding="none"
         touchBackdrop
       >
         {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col">
+          <DockedPickerContext
+            value={{ modelLabel: triggerTitle, expand: compact ? expand : undefined }}
+          >
+            <div
+              data-graphite-compact={compact || undefined}
+              className="flex max-h-(--available-height) max-w-(--available-width) flex-col"
+            >
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
               <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
-                {picker}
+                {compact ? null : picker}
                 <div
                   data-model-picker-effort
                   className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
@@ -518,7 +543,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                       return;
                     event.preventDefault();
                     event.stopPropagation();
-                    searchInputRef.current?.focus();
+                    if (compact) expand();
+                    else searchInputRef.current?.focus();
                   }}
                 >
                   {props.effortColumn}

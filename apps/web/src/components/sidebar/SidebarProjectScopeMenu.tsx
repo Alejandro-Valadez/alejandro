@@ -4,7 +4,14 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -69,6 +76,8 @@ export interface SidebarProjectScopeMenuProps {
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
   readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly onChangeEnvironmentFilter: (next: ReadonlySet<EnvironmentId>) => void;
+  /** Names the chosen projects beside the icon. */
+  readonly showLabel?: boolean;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
@@ -91,6 +100,7 @@ export function SidebarProjectScopeMenu({
   environments,
   excludedEnvironmentIds,
   onChangeEnvironmentFilter,
+  showLabel = false,
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
@@ -312,6 +322,16 @@ export function SidebarProjectScopeMenu({
         ) : (
           <ListFilterIcon className="size-4" />
         )}
+        {showLabel ? (
+          <>
+            <span className="min-w-0 truncate">
+              {scopedProjectGroups.length > 0
+                ? scopedProjectGroups.map((project) => project.displayName).join(", ")
+                : gt`All projects`}
+            </span>
+            <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+          </>
+        ) : null}
         {filtered ? (
           <span
             aria-hidden

@@ -15,7 +15,7 @@ import { msg } from "gt-i18n";
 
 import type { DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, type WorkspaceLayout } from "@t3tools/contracts/settings";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopClerk from "../app/DesktopClerk.ts";
@@ -436,10 +436,11 @@ function concealPendingQuitWindow(
   window.setOpacity(0);
 }
 
+// Docs always paints a light title bar and Graphite a dark one, whatever the system theme is.
 function getWindowTitleBarOptions(
   shouldUseDarkColors: boolean,
   platform: NodeJS.Platform,
-  docsLayout = false,
+  layout: WorkspaceLayout = "standard",
 ): WindowTitleBarOptions {
   if (platform === "darwin") {
     return {
@@ -457,7 +458,7 @@ function getWindowTitleBarOptions(
       color: TITLEBAR_COLOR,
       height: platform === "win32" ? WINDOWS_TITLEBAR_HEIGHT : WORKSPACE_TOPBAR_HEIGHT,
       symbolColor:
-        shouldUseDarkColors && !(platform === "win32" && docsLayout)
+        layout === "graphite" || (shouldUseDarkColors && layout !== "docs")
           ? TITLEBAR_DARK_SYMBOL_COLOR
           : TITLEBAR_LIGHT_SYMBOL_COLOR,
     },
@@ -469,7 +470,7 @@ function syncWindowAppearance(
   hasTitleBarOverlay: boolean,
   shouldUseDarkColors: boolean,
   platform: NodeJS.Platform,
-  docsLayout: boolean,
+  layout: WorkspaceLayout,
 ): Effect.Effect<void> {
   return Effect.sync(() => {
     if (window.isDestroyed()) {
@@ -477,7 +478,7 @@ function syncWindowAppearance(
     }
 
     window.setBackgroundColor(getInitialWindowBackgroundColor(shouldUseDarkColors));
-    const { titleBarOverlay } = getWindowTitleBarOptions(shouldUseDarkColors, platform, docsLayout);
+    const { titleBarOverlay } = getWindowTitleBarOptions(shouldUseDarkColors, platform, layout);
     if (hasTitleBarOverlay && typeof titleBarOverlay === "object") {
       window.setTitleBarOverlay(titleBarOverlay);
     }
@@ -517,16 +518,15 @@ export const make = Effect.gen(function* () {
   const primaryPaste = yield* DesktopPrimaryPaste.DesktopPrimaryPaste;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
-  const usesDocsCaption =
+  const captionLayout =
     environment.platform === "win32"
       ? clientSettings.get.pipe(
           Effect.map(
-            (saved) =>
-              Option.getOrElse(saved, () => DEFAULT_CLIENT_SETTINGS).workspaceLayout === "docs",
+            (saved) => Option.getOrElse(saved, () => DEFAULT_CLIENT_SETTINGS).workspaceLayout,
           ),
-          Effect.orElseSucceed(() => DEFAULT_CLIENT_SETTINGS.workspaceLayout === "docs"),
+          Effect.orElseSucceed(() => DEFAULT_CLIENT_SETTINGS.workspaceLayout),
         )
-      : Effect.succeed(false);
+      : Effect.succeed<WorkspaceLayout>("standard");
   const electronApp = yield* ElectronApp.ElectronApp;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
   const backendReadyRef = yield* Ref.make(false);
@@ -597,7 +597,7 @@ export const make = Effect.gen(function* () {
     const iconPaths = yield* assets.iconPaths;
     const iconOption = getIconOption(iconPaths, environment.platform);
     shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
-    const docsLayout = yield* usesDocsCaption;
+    const layout = yield* captionLayout;
     const persistedSettings = yield* desktopSettings.get;
     const persistedBounds = persistedSettings.mainWindowBounds;
     const displayBoundsResult = yield* Effect.sync(() => {
@@ -632,7 +632,7 @@ export const make = Effect.gen(function* () {
       backgroundColor: getInitialWindowBackgroundColor(shouldUseDarkColors),
       ...iconOption,
       title: environment.displayName,
-      ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform, docsLayout),
+      ...getWindowTitleBarOptions(shouldUseDarkColors, environment.platform, layout),
       webPreferences: {
         preload: environment.preloadPath,
         scrollBounce: true,
@@ -1630,14 +1630,14 @@ export const make = Effect.gen(function* () {
     }),
     syncAppearance: Effect.gen(function* () {
       shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
-      const docsLayout = yield* usesDocsCaption;
+      const layout = yield* captionLayout;
       yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) =>
         syncWindowAppearance(
           window,
           titleBarOverlay,
           shouldUseDarkColors,
           environment.platform,
-          docsLayout,
+          layout,
         ),
       );
       // Chromium makes a pop-out's window, so ElectronWindow does not know it has an overlay.
@@ -1647,7 +1647,7 @@ export const make = Effect.gen(function* () {
           true,
           shouldUseDarkColors,
           environment.platform,
-          docsLayout,
+          layout,
         );
       }
     }).pipe(Effect.withSpan("desktop.window.syncAppearance")),

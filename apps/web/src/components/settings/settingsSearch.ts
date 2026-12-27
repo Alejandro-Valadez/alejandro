@@ -378,10 +378,10 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
-    id: "setting-docs-mode",
-    title: msg("Docs mode"),
+    id: "setting-look",
+    title: msg({ context: "heading: how the app looks" })`Look`,
     to: "/settings/appearance",
-    searchTerms: [msg("document google docs disguise writing page look")],
+    searchTerms: [msg("regular graphite docs mode document google disguise writing layout")],
   },
   {
     // Prefixed because the slider control already owns the `appearance-contrast` id.

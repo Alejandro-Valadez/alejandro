@@ -127,7 +127,8 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { getClientSettings, updateClientSettings, useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
+import { LOOKS, selectLook, toggleDocsLook } from "../looks/looks";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
@@ -2149,12 +2150,19 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Toggle Docs mode`,
     icon: <FileTextIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "docsMode.toggle",
-    run: async () => {
-      await updateClientSettings({
-        workspaceLayout: getClientSettings().workspaceLayout === "docs" ? "standard" : "docs",
-      });
-    },
+    run: toggleDocsLook,
   });
+
+  for (const look of LOOKS) {
+    actionItems.push({
+      kind: "action",
+      value: `action:look:${look.id}`,
+      searchTerms: ["look", "layout", "appearance", "interface", "skin", look.id],
+      title: messages(look.command),
+      icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
+      run: () => selectLook(look.id),
+    });
+  }
 
   actionItems.push({
     kind: "action",

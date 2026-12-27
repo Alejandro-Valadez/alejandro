@@ -2,11 +2,17 @@
 
 Customize T3 Code's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
 
-## Workspace layout
+## Looks
 
-Alejandro opens in Docs mode. Go to **Settings → Appearance → Interface** and turn off
-**Docs mode** to use the standard layout. You can also switch layouts with **Ctrl+Alt+D**.
-Your choice carries over when you reopen the app.
+Alejandro has three looks and opens in Docs the first time:
+
+- **Regular**: the standard T3 Code interface, in your own theme.
+- **Graphite**: a compact dark gray version with model names in the thread list and a reasoning slider in the model picker.
+- **Docs**: a document editor.
+
+To switch, open the palette button at the bottom of the sidebar, or near the right end of the Docs toolbar. You can also use **Settings → Appearance → Look**, or type "look" in the command palette. **Ctrl+Alt+D** turns Docs on, then returns to the look you had before it. Your choice carries over when you reopen the app.
+
+Graphite always uses its own dark colors. Your saved theme stays as it was and comes back when you leave Graphite. If you had installed the separate **Astra · Graphite** theme, Regular and Docs use the stock theme in its place.
 
 ## Switch themes and appearance
 

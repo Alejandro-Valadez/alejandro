@@ -69,6 +69,7 @@ import {
   translatableError,
   type MarkedText,
 } from "@t3tools/client-runtime/errors";
+import { GRAPHITE_LOOK_THEME_ID, GRAPHITE_THEME_FILE } from "./looks/graphiteTheme";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
@@ -545,7 +546,15 @@ function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void
 
 const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
 
+let graphiteLookTheme: ThemeDefinition | undefined;
+
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
+  if (theme === GRAPHITE_LOOK_THEME_ID) {
+    return (graphiteLookTheme ??= {
+      ...parseThemeFile(GRAPHITE_THEME_FILE),
+      id: GRAPHITE_LOOK_THEME_ID,
+    });
+  }
   const themeId = themeIdFromPreference(theme);
   return (
     BUILT_IN_THEME_DEFINITIONS.find((definition) => definition.id === themeId) ??

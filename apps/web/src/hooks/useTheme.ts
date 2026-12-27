@@ -4,6 +4,8 @@ import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import { isDocsModeActive } from "../docsMode";
+import { isGraphiteLookActive } from "../looks/activeLook";
+import { GRAPHITE_LOOK_THEME_ID, SAVED_GRAPHITE_THEME_ID } from "../looks/graphiteTheme";
 import {
   applyThemePalette,
   CUSTOM_THEMES_STORAGE_KEY,
@@ -30,6 +32,8 @@ import {
 type Theme = ThemePreference;
 type ThemeSnapshot = {
   theme: Theme;
+  /** The theme on screen, which the look can replace without touching the saved one. */
+  activeTheme: Theme;
   resolvedTheme: ThemeAppearance;
   systemDark: boolean;
   followSystem: boolean;
@@ -37,12 +41,34 @@ type ThemeSnapshot = {
   themeHalves: ThemeHalves | null;
 };
 
+type ThemeChoice = Pick<ThemeSnapshot, "theme" | "appearanceMode" | "themeHalves">;
+
+/** What the current look paints in place of the saved choice, which stays as the user left it. */
+function applyLookToTheme(saved: ThemeChoice): ThemeChoice {
+  if (isGraphiteLookActive()) {
+    return { theme: GRAPHITE_LOOK_THEME_ID, appearanceMode: "dark", themeHalves: null };
+  }
+  // Graphite was once only a theme. Keeping it here would leave the other looks half Graphite.
+  const { light, dark } = saved.themeHalves ?? {};
+  return {
+    theme: saved.theme === SAVED_GRAPHITE_THEME_ID ? "system" : saved.theme,
+    appearanceMode: saved.appearanceMode,
+    themeHalves:
+      dark === SAVED_GRAPHITE_THEME_ID
+        ? light === undefined
+          ? null
+          : { light }
+        : saved.themeHalves,
+  };
+}
+
 type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
 const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
   theme: "system",
+  activeTheme: "system",
   resolvedTheme: "light",
   systemDark: false,
   followSystem: true,
@@ -318,9 +344,11 @@ function applyTheme(
   if (preservePreview && document.documentElement.dataset?.themeId === THEME_PREVIEW_ID) {
     return;
   }
-  const { theme, resolvedTheme, themeHalves } = snapshot;
+  const { resolvedTheme } = snapshot;
+  const shown = applyLookToTheme(snapshot);
+  const { theme, themeHalves } = shown;
   if (lastAppliedTheme === snapshot) {
-    syncDesktopTheme(snapshot);
+    syncDesktopTheme(shown);
     return;
   }
 
@@ -333,7 +361,7 @@ function applyTheme(
   document.documentElement.classList.toggle("dark", appearance === "dark");
   lastAppliedTheme = snapshot;
   syncBrowserChromeTheme();
-  syncDesktopTheme(snapshot);
+  syncDesktopTheme(shown);
   if (suppressTransitions) {
     // Force a reflow so the no-transitions class takes effect before removal
     void document.documentElement.offsetHeight;
@@ -357,12 +385,8 @@ async function syncDesktopThemePreference(
   }
 }
 
-function syncDesktopTheme({
-  theme,
-  followSystem,
-  appearanceMode,
-  themeHalves: halves,
-}: ThemeSnapshot) {
+function syncDesktopTheme({ theme, appearanceMode, themeHalves: halves }: ThemeChoice) {
+  const followSystem = appearanceMode === "system";
   if (typeof window === "undefined") return;
   const bridge = window.desktopBridge;
   const desktopTheme = resolveDesktopTheme(theme, followSystem, appearanceMode, halves);
@@ -422,16 +446,19 @@ function readSnapshot({
   const systemDark = followSystem ? getSystemDark() : false;
   const themeHalves = readStoredThemeHalves(onReadFailure);
 
+  const shown = applyLookToTheme({ theme, appearanceMode, themeHalves });
   const resolvedTheme = resolveThemeAppearance(
-    theme,
+    shown.theme,
     systemDark,
-    followSystem,
-    appearanceMode,
-    themeHalves,
+    shown.appearanceMode === "system",
+    shown.appearanceMode,
+    shown.themeHalves,
   );
+  const activeTheme = resolveThemeHalf(shown.theme, shown.themeHalves, resolvedTheme);
   if (
     lastSnapshot &&
     lastSnapshot.theme === theme &&
+    lastSnapshot.activeTheme === activeTheme &&
     lastSnapshot.resolvedTheme === resolvedTheme &&
     lastSnapshot.systemDark === systemDark &&
     lastSnapshot.followSystem === followSystem &&
@@ -441,7 +468,15 @@ function readSnapshot({
     return lastSnapshot;
   }
 
-  lastSnapshot = { theme, resolvedTheme, systemDark, followSystem, appearanceMode, themeHalves };
+  lastSnapshot = {
+    theme,
+    activeTheme,
+    resolvedTheme,
+    systemDark,
+    followSystem,
+    appearanceMode,
+    themeHalves,
+  };
   return lastSnapshot;
 }
 
@@ -680,6 +715,7 @@ export function useTheme() {
     followSystem: snapshot.followSystem,
     appearanceMode: snapshot.appearanceMode,
     resolvedTheme,
+    activeTheme: snapshot.activeTheme,
     themeHalves: snapshot.themeHalves,
   } as const;
 }

@@ -5343,8 +5343,6 @@
   "d6ee1e6d5328d576": "Tab options",
   "9ccd9545e6fd231e": "Esquema",
   "df274a16c4f01f10": "Ocultar esquema",
-  "f6cc0c29804ffa2b": "Haz que la app parezca un editor de documentos: una página en blanco, una barra de título de documento y menús. Actívalo o desactívalo cuando quieras con Ctrl+Alt+D.",
-  "7f0a88cf024eb954": "Modo Docs",
   "42e8a3b69b27e0f7": "Modo Docs: Alternar",
   "c4c44391dff3c823": [
     "Las máquinas vinculadas pueden ejecutar tareas delegadas aquí mientras este equipo esté enchufado, inactivo durante ",
@@ -5356,7 +5354,6 @@
   "78919f70690dca1d": "Prestar esta máquina cuando esté inactiva",
   "5f1c65955265bea9": "Las tareas delegadas que no indican máquina van primero a una máquina vinculada que esté prestando y tenga este proyecto limpio en el mismo commit. Si no, se ejecutan aquí.",
   "0ea1d3060c625331": "Usar máquinas vinculadas inactivas",
-  "619cf5d100aff259": "documento google docs disfraz escribir página aspecto",
   "61098e75cfb8834b": "pedir prestado cómputo inactivo enchufado horario escolar máquina vinculada delegar portátil",
   "f5c7107c09717ead": "prestar cómputo delegar tareas máquina vinculada presión de memoria descargar",
   "78b671b1bcaf1712": "Pestañas del documento",
@@ -13265,5 +13262,15 @@
   "bb1270b2126e33f3": ["En ", ["count"], " entornos"],
   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
-  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."]
+  "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
+  "3907cc4f4086c076": "Normal",
+  "65fd07b32443341b": "Grafito",
+  "65061502810a3d9c": "Docs",
+  "cd1e653b6439d4d6": "Cambiar al aspecto Normal",
+  "134b6db57af20b7c": "Cambiar al aspecto Grafito",
+  "dfc68e1e9ed68b54": "Cambiar al aspecto Docs",
+  "f340d5b287393ec7": "Cambiar aspecto",
+  "f3a22ee18b46a7e2": "Aspecto",
+  "405098670dfde8e7": "Normal es la interfaz estándar. Grafito es una versión compacta en gris oscuro con sus propios colores. Docs parece un editor de documentos. Ctrl+Alt+D activa y desactiva Docs.",
+  "8e23970a943ccd16": "normal grafito modo docs documento google disfraz escritura diseño aspecto"
 }

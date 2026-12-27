@@ -370,6 +370,10 @@ export const DiffColorScheme = Schema.Literals(["red-green", "blue-orange"]);
 export const ChatWidth = Schema.Literals(["comfortable", "wide", "full"]);
 export type ChatWidth = typeof ChatWidth.Type;
 
+/** The app's look. "standard" is the stock interface, shown to users as Regular. */
+export const WorkspaceLayout = Schema.Literals(["docs", "standard", "graphite"]);
+export type WorkspaceLayout = typeof WorkspaceLayout.Type;
+
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
@@ -611,8 +615,8 @@ export const ClientSettingsSchema = Schema.Struct({
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  workspaceLayout: Schema.Literals(["docs", "standard"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("docs")),
+  workspaceLayout: WorkspaceLayout.pipe(
+    Schema.withDecodingDefault(Effect.succeed("docs" as const)),
   ),
   boringSidebarMultilineRows: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),

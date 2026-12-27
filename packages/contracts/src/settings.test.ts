@@ -85,12 +85,12 @@ describe("ClientSettings workspace layout", () => {
     expect(decodeClientSettings({ docsModeEnabled: false }).workspaceLayout).toBe("docs");
   });
 
-  it("keeps an explicit standard layout preference", () => {
-    const patch = decodeClientSettingsPatch({ workspaceLayout: "standard" });
-    expect(patch).toEqual({ workspaceLayout: "standard" });
+  it.each(["docs", "standard", "graphite"] as const)("keeps an explicit %s layout", (layout) => {
+    const patch = decodeClientSettingsPatch({ workspaceLayout: layout });
+    expect(patch).toEqual({ workspaceLayout: layout });
     expect(
       decodeClientSettings(encodeClientSettings(decodeClientSettings(patch))).workspaceLayout,
-    ).toBe("standard");
+    ).toBe(layout);
   });
 });
 

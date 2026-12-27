@@ -30,6 +30,7 @@ import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFo
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
+import { GraphiteEffort } from "../../looks/GraphiteEffort";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -246,6 +247,7 @@ function ColumnRow(props: {
 }
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
+  if (event.target instanceof HTMLInputElement && event.target.type === "range") return;
   const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
   if (
     !arrow &&
@@ -336,6 +338,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   const gt = useGT();
   const messages = useMessages();
   const { control, traits } = props;
+  const picker = use(DockedPickerContext);
   const { descriptor } = control;
   if (control.kind === "boolean") {
     return (
@@ -358,7 +361,21 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   const value = traits.selectValue(control.descriptor);
   const choices = selectableProviderOptionChoices(control.descriptor);
   // An "Ultrathink:" prefix selects a level the column does not offer.
-  const shown = choices.some((option) => option.id === value);
+  const selected = choices.findIndex((option) => option.id === value);
+  const shown = selected >= 0;
+  if (picker.expand && shown && !locked && choices.length > 1) {
+    return (
+      <GraphiteEffort
+        key={descriptor.id}
+        label={descriptor.label}
+        model={picker.modelLabel}
+        choices={choices}
+        selected={selected}
+        expand={picker.expand}
+        pick={(id) => traits.changeSelect(control.descriptor, id)}
+      />
+    );
+  }
   return (
     <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
       {locked ? (
@@ -565,8 +582,13 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
       : null;
   return (
     <>
+      {picker.expand ? (
+        <button type="button" className="graphite-model" onClick={picker.expand}>
+          {picker.modelLabel} <ChevronRightIcon aria-hidden size={12} />
+        </button>
+      ) : null}
       {/* Matches the search row's box, so one rule runs across the top of the popup. */}
-      <div className="shrink-0 px-3 pt-2.5">
+      <div className="shrink-0 px-3 pt-2.5" hidden={picker.expand !== undefined}>
         <div className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-sm">
           <span dir="auto" className="max-w-2/3 shrink-0 truncate text-muted-foreground">
             {controls?.effort?.descriptor.label ??

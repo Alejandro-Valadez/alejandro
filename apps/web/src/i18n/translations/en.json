@@ -4849,8 +4849,6 @@
   "d6ee1e6d5328d576": "Tab options",
   "9ccd9545e6fd231e": "Outline",
   "df274a16c4f01f10": "Hide outline",
-  "f6cc0c29804ffa2b": "Make the app look like a document editor: a white page, a document title bar and menus. Toggle it anytime with Ctrl+Alt+D.",
-  "7f0a88cf024eb954": "Docs mode",
   "42e8a3b69b27e0f7": "Docs Mode: Toggle",
   "c4c44391dff3c823": [
     "Linked machines may run delegated tasks here while this computer is plugged in, idle for ",
@@ -4862,7 +4860,6 @@
   "78919f70690dca1d": "Lend this machine when idle",
   "5f1c65955265bea9": "Delegated tasks that name no machine go first to a linked machine that is lending and has this project clean at the same commit. Otherwise they run here.",
   "0ea1d3060c625331": "Borrow idle linked machines",
-  "619cf5d100aff259": "document google docs disguise writing page look",
   "61098e75cfb8834b": "borrow compute idle plugged in school hours linked machine delegate laptop",
   "f5c7107c09717ead": "lend compute delegate tasks linked machine memory pressure offload",
   "78b671b1bcaf1712": "Document tabs",
@@ -12731,5 +12728,15 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "3907cc4f4086c076": "Regular",
+  "65fd07b32443341b": "Graphite",
+  "65061502810a3d9c": "Docs",
+  "cd1e653b6439d4d6": "Switch to the Regular look",
+  "134b6db57af20b7c": "Switch to the Graphite look",
+  "dfc68e1e9ed68b54": "Switch to the Docs look",
+  "f340d5b287393ec7": "Change look",
+  "f3a22ee18b46a7e2": "Look",
+  "405098670dfde8e7": "Regular is the standard interface. Graphite is a compact dark gray version with its own colors. Docs looks like a document editor. Ctrl+Alt+D switches Docs on and off.",
+  "8e23970a943ccd16": "regular graphite docs mode document google disguise writing layout"
 }
