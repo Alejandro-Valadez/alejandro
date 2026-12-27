@@ -3,7 +3,7 @@ name: Alejandro macOS build
 # Unsigned Apple Silicon build of the Alejandro fork. Needs no secrets.
 on:
   push:
-    branches: ["alejandro/mac-build"]
+    branches: ["alejandro/mac-build*"]
 
 permissions:
   contents: read
