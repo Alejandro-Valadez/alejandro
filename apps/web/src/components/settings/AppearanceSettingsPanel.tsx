@@ -23,6 +23,7 @@ import {
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { LOOKS, selectLook } from "../../looks/looks";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -111,6 +112,7 @@ export function AppearanceSettingsPanel() {
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
+  const lookLabel = LOOKS.find((option) => option.id === settings.workspaceLayout)?.label;
   const environmentStageLabel = useEnvironmentStageLabel();
   const environmentStageVariant = resolveSidebarStageBackdropVariant(environmentStageLabel);
   const environmentIdentificationOptionList =
@@ -177,16 +179,33 @@ export function AppearanceSettingsPanel() {
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow
-          {...searchableSetting("setting-docs-mode")}
-          description={gt`Make the app look like a document editor: a white page, a document title bar and menus. Toggle it anytime with Ctrl+Alt+D.`}
+          {...searchableSetting("setting-look")}
+          description={gt`Regular is the standard interface. Graphite is a compact dark gray version with its own colors. Docs looks like a document editor. Ctrl+Alt+D switches Docs on and off.`}
           control={
-            <Switch
-              checked={settings.workspaceLayout === "docs"}
-              onCheckedChange={(checked) =>
-                updateSettings({ workspaceLayout: checked ? "docs" : "standard" })
-              }
-              aria-label={gt`Docs mode`}
-            />
+            <div className="w-full sm:w-40">
+              <Select
+                value={settings.workspaceLayout}
+                onValueChange={(value) => {
+                  const next = LOOKS.find((option) => option.id === value);
+                  if (next) void selectLook(next.id);
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full min-w-0"
+                  aria-label={gt({ context: "heading: how the app looks" })`Look`}
+                >
+                  <SelectValue>{lookLabel === undefined ? null : m(lookLabel)}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {LOOKS.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {m(option.label)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
           }
         />
         <SettingsRow

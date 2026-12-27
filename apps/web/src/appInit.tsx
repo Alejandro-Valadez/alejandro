@@ -45,7 +45,8 @@ import {
   subscribeClientSettings,
 } from "./hooks/useSettings";
 import { refreshTheme, syncBrowserChromeTheme } from "./hooks/useTheme";
-import { docsModeWindowTitle, setDocsModeActive } from "./docsMode";
+import { docsModeWindowTitle } from "./docsMode";
+import { applyLook } from "./looks/activeLook";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
@@ -92,7 +93,7 @@ function startClientAppearance(): void {
     if (previous?.htmlPreviewWidth !== settings.htmlPreviewWidth) {
       root.dataset.htmlPreviewWidth = settings.htmlPreviewWidth;
     }
-    if (setDocsModeActive(settings.workspaceLayout === "docs")) refreshTheme();
+    if (applyLook(settings.workspaceLayout)) refreshTheme();
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }

@@ -10,8 +10,8 @@ import { overlayModeForCommand } from "../components/CommandPalette.logic";
 import { APPEARANCE_OPTIONS, notifyThemeSaveFailure } from "../components/CommandPaletteThemeItems";
 import { toggleThemeEditorForTheme } from "../components/settings/themeEditorStore";
 import { toastManager } from "../components/ui/toast";
-import { getClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { getThemeSnapshot, setAppearanceMode } from "../hooks/useTheme";
+import { toggleDocsLook } from "../looks/looks";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { type CommandHandler, type CommandScopeOptions, registerCommands } from "./dispatcher";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -103,9 +103,7 @@ export function installCommandPaletteCommands(
       },
       "docsMode.toggle": (event) => {
         consume(event);
-        void updateClientSettings({
-          workspaceLayout: getClientSettings().workspaceLayout === "docs" ? "standard" : "docs",
-        });
+        void toggleDocsLook();
       },
       "themeEditor.toggle": (event) => {
         consume(event);

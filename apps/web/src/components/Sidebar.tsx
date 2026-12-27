@@ -190,6 +190,8 @@ import {
   resolveThreadRouteTarget,
 } from "../threadRoutes";
 import type { SidebarThreadSummary } from "../types";
+import { graphiteRowLayout } from "../looks/graphiteRowLayout";
+import { useGraphiteLook } from "../looks/looks";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { cn } from "~/lib/utils";
 import {
@@ -1004,6 +1006,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const docsMode = useClientSettings((settings) => settings.workspaceLayout === "docs");
+  const graphite = useGraphiteLook();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -1270,7 +1273,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const stayOnRouteThread = (threadKey: string) =>
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
-  const rowLayout = resolveSidebarRowLayout(storedRowLayout);
+  const rowLayout = resolveSidebarRowLayout(
+    graphite && !boringSidebarEnabled ? graphiteRowLayout(storedRowLayout) : storedRowLayout,
+  );
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
@@ -3631,9 +3636,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? shortcutLabelForCommand(keybindings, "chat.newLocal")
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
+  const scopeInHeader = graphite && !isMobile && projectGroups.length > 0;
+  const projectScope = (
+    <SidebarProjectScopeMenu
+      showLabel={scopeInHeader}
+      scopeGroups={scopeGroups}
+      scopedProjectGroups={scopedProjectGroups}
+      projectScopeKeys={projectScopeKeys}
+      showProjectEnvironments={showProjectEnvironments}
+      primaryEnvironmentId={primaryEnvironmentId}
+      environmentMachineById={environmentMachineById}
+      keybindings={keybindings}
+      onSetProjectScopeKeys={setProjectScopeKeys}
+      onToggleProjectScopeKey={toggleProjectScopeKey}
+      onOpenProjectSettings={openProjectSettings}
+      onOpenAddProject={openAddProjectCommandPalette}
+    />
+  );
   return (
     <SidebarFolderDrop>
-      {docsMode && !isMobile ? null : <SidebarChromeHeader isElectron={isElectron} />}
+      {docsMode && !isMobile ? null : (
+        <SidebarChromeHeader
+          isElectron={isElectron}
+          projectScope={scopeInHeader ? projectScope : null}
+        />
+      )}
       <SidebarContent
         ref={sidebarContentRef}
         className={cn(
@@ -3651,21 +3678,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <SidebarThreadHeader
               docsMode={docsMode}
               hasProjects={projectGroups.length > 0}
-              projectScope={
-                <SidebarProjectScopeMenu
-                  scopeGroups={scopeGroups}
-                  scopedProjectGroups={scopedProjectGroups}
-                  projectScopeKeys={projectScopeKeys}
-                  showProjectEnvironments={showProjectEnvironments}
-                  primaryEnvironmentId={primaryEnvironmentId}
-                  environmentMachineById={environmentMachineById}
-                  keybindings={keybindings}
-                  onSetProjectScopeKeys={setProjectScopeKeys}
-                  onToggleProjectScopeKey={toggleProjectScopeKey}
-                  onOpenProjectSettings={openProjectSettings}
-                  onOpenAddProject={openAddProjectCommandPalette}
-                />
-              }
+              projectScope={scopeInHeader ? null : projectScope}
               onNewThread={handleNewThreadClick}
               onNewProject={openAddProjectCommandPalette}
               newThreadDisabled={projects.length === 0}
@@ -3885,15 +3898,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         !docsMode &&
                         (section === "active" || section === "pinned" || section === "working");
                       const outline = outlines.get(threadKey);
-                      const rowVariant = outline
-                        ? "outline"
-                        : folderRow
-                          ? folderRowsMultiline
-                            ? "folder-multiline"
-                            : "folder"
-                          : isCard
-                            ? "card"
-                            : "slim";
+                      const groupedCard = graphite && isCard && outline !== undefined;
+                      const rowVariant =
+                        outline && !groupedCard
+                          ? "outline"
+                          : folderRow
+                            ? folderRowsMultiline
+                              ? "folder-multiline"
+                              : "folder"
+                            : isCard
+                              ? "card"
+                              : "slim";
                       return (
                         <MemoSortableThreadRow
                           key={threadKey}
@@ -3906,6 +3921,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           thread={thread}
                           docsMode={docsMode}
+                          graphite={graphite}
+                          groupedCard={groupedCard}
                           variant={rowVariant}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread

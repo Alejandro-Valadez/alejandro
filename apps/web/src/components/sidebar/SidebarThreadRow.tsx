@@ -869,6 +869,9 @@ export function ThreadTopStatusLabel(props: {
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   docsMode?: boolean;
+  graphite?: boolean;
+  /** Graphite only: a card inside a thread group, which draws its own connector line. */
+  groupedCard?: boolean;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
@@ -1707,8 +1710,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return issueBadge;
       case "agents":
         return (
-          <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none inline-flex items-center gap-1",
+              props.graphite ? "min-w-0" : "shrink-0",
+            )}
+          >
             {providerIcon}
+            {props.graphite && variant === "card" ? (
+              <span className="graphite-model-name truncate">{modelLabel}</span>
+            ) : null}
           </span>
         );
       case "spacer":
@@ -1818,6 +1830,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   // Read from the layout: agents folded in from another line join after it.
   const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
   const timeInStatusSlot = slotTime !== undefined;
+  // Graphite shows work as a dot and a finished thread as its time; other states keep their label.
+  const graphiteStatus =
+    !props.graphite || pendingSync ? null : status === "working" || status === "preparing" ? (
+      <span className="graphite-working">
+        <span className="sr-only">{topStatus?.label}</span>
+      </span>
+    ) : topStatus?.icon === "done" ? (
+      activityTime
+    ) : null;
   // A hidden time leaves the status in the corner, so a status never goes missing.
   const statusInSlot = timeInStatusSlot || props.layout.hidden.some((token) => token.id === "time");
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
@@ -2183,6 +2204,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   return (
     <li
       data-thread-item={threadKey}
+      data-graphite-group={props.groupedCard ? (props.lastInGroup ? "end" : "member") : undefined}
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
@@ -2276,7 +2298,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   )}
                 >
                   {statusInSlot && statusNode !== null && !docsStatus ? (
-                    statusNode
+                    (graphiteStatus ?? statusNode)
                   ) : timeInStatusSlot ? (
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                   ) : null}

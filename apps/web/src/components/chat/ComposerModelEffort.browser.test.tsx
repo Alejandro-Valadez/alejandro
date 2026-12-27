@@ -16,6 +16,7 @@ import { act, render } from "../../../test/render";
 import { OwnerWindowContext } from "../../lib/ownerWindow";
 import { PortalContainerContext } from "../ui/portal-container";
 import { ComposerEffortColumn, describeComposerEffort } from "./ComposerModelEffort";
+import { DockedPickerContext } from "./ProviderModelPicker";
 import type { TraitsSelectionInput } from "./TraitsPicker";
 
 // Shaped like Devin over ACP: its session mode comes first, and its reasoning id is its own.
@@ -167,4 +168,31 @@ it("moves between effort and option rows with arrow keys in a thread pop-out", a
 
   await press("ArrowUp");
   expect(popoutWindow.document.activeElement?.textContent).toContain("High");
+});
+
+function GraphiteColumn() {
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<ReadonlyArray<ProviderOptionSelection>>([]);
+  return (
+    <DockedPickerContext
+      value={{ modelLabel: "Fusion", expand: open ? undefined : () => setOpen(true) }}
+    >
+      <ComposerEffortColumn traits={traitsInput(options, (next) => setOptions(next ?? []))} />
+    </DockedPickerContext>
+  );
+}
+
+it("steps Graphite's effort slider by keyboard and keeps the level in the full picker", async () => {
+  await using screen = await render(<GraphiteColumn />, { router: false }); // no routes involved
+  const slider = screen.getByRole("slider", { name: "Thinking" });
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Medium");
+  (slider.element() as HTMLInputElement).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "High");
+  await userEvent.keyboard("{Home}");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Low");
+  await userEvent.click(screen.getByRole("button", { name: "Fusion" }).first());
+  await expect
+    .element(screen.getByRole("radio", { name: "Low" }))
+    .toHaveAttribute("aria-checked", "true");
 });

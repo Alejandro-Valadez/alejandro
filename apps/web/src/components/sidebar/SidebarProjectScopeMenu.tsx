@@ -6,7 +6,7 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -65,6 +65,8 @@ function ProjectScopeRowIcon(props: {
 }
 
 export interface SidebarProjectScopeMenuProps {
+  /** Names the chosen projects beside the icon. */
+  readonly showLabel?: boolean;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
@@ -83,6 +85,7 @@ export interface SidebarProjectScopeMenuProps {
  * list work out of `Sidebar` so opening or filtering never re-renders thread rows.
  */
 export function SidebarProjectScopeMenu({
+  showLabel = false,
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
@@ -282,6 +285,16 @@ export function SidebarProjectScopeMenu({
         ) : (
           <FolderIcon className="size-4" />
         )}
+        {showLabel ? (
+          <>
+            <span className="min-w-0 truncate">
+              {scopedProjectGroups.length > 0
+                ? scopedProjectGroups.map((project) => project.displayName).join(", ")
+                : gt`All projects`}
+            </span>
+            <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+          </>
+        ) : null}
       </ComboboxTrigger>
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <ComboboxPopup

@@ -1,0 +1,183 @@
+/* The Graphite look. Everything stays under this root attribute, so the other looks never see it. */
+:root[data-look="graphite"] {
+  .graphite-scope {
+    margin-inline-start: var(--workspace-titlebar-content-left);
+    min-width: 0;
+    -webkit-app-region: no-drag;
+  }
+  .graphite-scope button {
+    width: auto;
+    max-width: 100%;
+    padding-inline: 0.45rem;
+    gap: 0.5rem;
+    font-size: 0.838rem;
+    font-weight: 480;
+    color: var(--foreground);
+  }
+  .graphite-model-name {
+    color: var(--secondary-label);
+    font-size: 0.75rem;
+    font-weight: 425;
+  }
+  .graphite-working {
+    display: block;
+    height: 0.39rem;
+    width: 0.39rem;
+    border-radius: 100%;
+    background: #13c999;
+    margin-inline-end: 0.2rem;
+  }
+  [data-graphite-group] {
+    position: relative;
+    padding-inline-start: 1.25rem;
+  }
+  [data-graphite-group]::before,
+  [data-graphite-group]::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0.73rem;
+    width: 0.52rem;
+    pointer-events: none;
+    border-inline-start: 1px solid var(--border);
+  }
+  [data-graphite-group]::before {
+    top: 0;
+    height: 50%;
+    border-bottom: 1px solid var(--border);
+    border-end-start-radius: 5px;
+  }
+  [data-graphite-group="member"]::after {
+    top: 45%;
+    bottom: 0;
+  }
+  [data-graphite-compact] {
+    width: min(18.6rem, var(--available-width, 90vw), 92vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [data-graphite-compact] > :first-child {
+    height: auto;
+    flex: none;
+  }
+  [data-graphite-compact] [data-model-picker-effort] {
+    width: 100%;
+    height: auto;
+    border: none;
+    background: none;
+  }
+  [data-graphite-compact] [data-model-picker-effort] > :last-child {
+    padding: 0.25rem 0.65rem 0.6rem;
+  }
+  [data-graphite-compact] [data-model-picker-effort]:has(.graphite-effort) .graphite-model {
+    display: none;
+  }
+  .graphite-effort button,
+  .graphite-model {
+    width: 100%;
+    display: flex;
+    padding: 0.3rem 0.25rem 0.48rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    gap: 0.08rem;
+  }
+  .graphite-model {
+    padding-top: 0.75rem;
+  }
+  .graphite-effort button {
+    flex-direction: column;
+  }
+  .graphite-effort button strong {
+    font-weight: 500;
+    font-size: 0.9rem;
+    line-height: 1.05rem;
+    color: var(--foreground);
+  }
+  .graphite-effort button span {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    line-height: 1rem;
+  }
+  .graphite-effort button:hover span,
+  .graphite-model:hover {
+    color: var(--foreground);
+  }
+  .graphite-rail {
+    --rail: #d1d1d1;
+    position: relative;
+    height: 1.42rem;
+    margin: 0.12rem 0 0.2rem;
+    border-radius: 9rem;
+    background: #303030;
+  }
+  &:not(.dark) .graphite-rail {
+    --rail: #555;
+    background: #e0e0e0;
+  }
+  .graphite-progress {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--rail);
+    border-radius: inherit;
+  }
+  .graphite-steps {
+    position: absolute;
+    inset: 0 0.88rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .graphite-steps i {
+    width: 0.24rem;
+    height: 0.24rem;
+    border-radius: 100%;
+    background: #737373;
+  }
+  .graphite-steps i[data-passed="true"] {
+    background: #555;
+  }
+  &:not(.dark) .graphite-steps i[data-passed="true"] {
+    background: #eee;
+  }
+  .graphite-rail input {
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border-radius: inherit;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .graphite-rail input::-webkit-slider-thumb {
+    appearance: none;
+    width: 2rem;
+    height: 1.62rem;
+    background: #fff;
+    border-radius: 9rem;
+    box-shadow:
+      0 1px 4px #0004,
+      0 0 0 1px #0001;
+  }
+  .graphite-rail input:focus-visible,
+  .graphite-effort button:focus-visible,
+  .graphite-model:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  @media (forced-colors: active) {
+    .graphite-rail input {
+      appearance: auto;
+    }
+    .graphite-progress,
+    .graphite-steps {
+      display: none;
+    }
+  }
+}

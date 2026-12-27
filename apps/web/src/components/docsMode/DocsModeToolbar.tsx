@@ -49,7 +49,8 @@ import {
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { openCommandPalette } from "../../commandPaletteBus";
-import { updateClientSettings } from "../../hooks/useSettings";
+import { DocsLookMenu } from "../../looks/LookMenu";
+import { toggleDocsLook } from "../../looks/looks";
 import { navigateHistory, useCanNavigateHistory } from "../../navigationHistory";
 import { dispatchMenuAction } from "../../shortcuts/dispatcher";
 import {
@@ -301,7 +302,7 @@ export function DocsModeToolbar({
       [
         action(gt`Settings`, settings),
         action(gt`Turn off Docs mode`, () => {
-          void updateClientSettings({ workspaceLayout: "standard" });
+          void toggleDocsLook();
         }),
       ],
     ],
@@ -605,6 +606,7 @@ export function DocsModeToolbar({
               </MenuPopup>
             </Menu>
             <span data-docs-divider />
+            <DocsLookMenu />
             <SharedTooltipTrigger
               render={
                 <button
