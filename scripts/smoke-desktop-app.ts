@@ -36,6 +36,11 @@ const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-desktop-launc
 const t3Home = NodePath.join(home, "t3");
 NodeFS.mkdirSync(NodePath.join(t3Home, "userdata"), { recursive: true });
 NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(t3Home, "userdata/statev2.sqlite"));
+// Alejandro opens in Docs, which starts with its sidebar closed and the thread row off-screen.
+NodeFS.writeFileSync(
+  NodePath.join(t3Home, "userdata/client-settings.json"),
+  JSON.stringify({ settings: { workspaceLayout: "standard" } }),
+);
 
 // Packaged builds turn off Electron's Node inspector fuse, so Playwright's `_electron.launch`
 // (which attaches through `--inspect`) never connects. Chromium's DevTools port still works.
@@ -141,7 +146,6 @@ try {
   }
   process.exitCode = 1;
 } finally {
-  await browser?.close().catch(() => {});
   if (child?.pid !== undefined && child.exitCode === null && child.signalCode === null) {
     // Let the app quit cleanly, but a hung app never does; kill it so the job does not wait.
     const exited = new Promise((resolve) => child?.once("exit", resolve));
@@ -149,5 +153,7 @@ try {
     await Promise.race([exited, NodeTimersPromises.setTimeout(10_000, undefined, { ref: false })]);
     child.kill("SIGKILL");
   }
+  // Closing while the app still runs can wait 30s for a reply that never comes.
+  await browser?.close().catch(() => {});
   NodeFS.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
 }

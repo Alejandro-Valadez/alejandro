@@ -66,7 +66,7 @@ import {
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarVisibility } from "../ui/sidebar";
-import type { RuntimeMode } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import "./docsToolbar.css";
 import { DOCS_ZOOM_LEVELS, useDocsChromePref, useDocsZoom } from "./docsChromePrefs";
 import { DocsBrowserChrome } from "./DocsBrowserChrome";

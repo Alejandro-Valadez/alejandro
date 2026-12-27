@@ -1,4 +1,5 @@
-import { ComputeLendingSettings, type HostPowerSnapshot } from "@t3tools/contracts";
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
+import { ComputeLendingSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";

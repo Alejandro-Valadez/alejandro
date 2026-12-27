@@ -65,8 +65,8 @@ function LiveCall({
 }: Props & { onEnd: () => void }) {
   const gt = useGT();
   const settings = useClientSettings((value) => value.readAloud);
-  const session = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
-  const { level, levels } = useVoiceInputSessionActivity(session, owner);
+  const { session } = useRetainedVoiceInputSession(useVoiceTranscriptionDestination());
+  const { level, levels } = useVoiceInputSessionActivity(session, owner, (activity) => activity);
   const [stage, setStage] = useState<"listening" | "sending" | "waiting" | "speaking">("listening");
   const alive = useRef(false);
   const previous = useRef(reply?.id);
