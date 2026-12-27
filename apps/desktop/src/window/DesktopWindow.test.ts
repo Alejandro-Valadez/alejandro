@@ -820,11 +820,12 @@ describe("DesktopWindow", () => {
   );
 
   it.effect.each([
-    { layout: "docs", symbolColor: "#1f2937" },
-    { layout: "standard", symbolColor: "#f8fafc" },
+    { layout: "docs", systemDark: true, symbolColor: "#1f2937" },
+    { layout: "standard", systemDark: true, symbolColor: "#f8fafc" },
+    { layout: "graphite", systemDark: false, symbolColor: "#f8fafc" },
   ] as const)(
-    "keeps $layout Windows caption controls legible under the dark system theme",
-    ({ layout, symbolColor }) =>
+    "keeps $layout Windows caption controls legible (dark system theme: $systemDark)",
+    ({ layout, systemDark, symbolColor }) =>
       Effect.gen(function* () {
         const overlay = makeFakeBrowserWindow();
         const layer = layerTest({
@@ -833,7 +834,7 @@ describe("DesktopWindow", () => {
           mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
           platform: "win32",
           clientWorkspaceLayout: layout,
-          systemUsesDarkColors: true,
+          systemUsesDarkColors: systemDark,
           appearanceWindows: [{ window: overlay.window, titleBarOverlay: true }],
         });
         yield* Effect.gen(function* () {
